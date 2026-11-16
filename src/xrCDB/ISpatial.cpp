@@ -24,6 +24,11 @@ Fvector c_spatial_offset [8] =
 	{1, 1, 1}
 };
 
+ICollidable* ISpatial::dcast_Collidable()
+{
+	return RawOwner ? RawOwner->dcast_Collidable() : nullptr;
+}
+
 CObject* ISpatial::dcast_CObject()
 {
 	return RawOwner ? RawOwner->dcast_CObject() : nullptr;
@@ -119,12 +124,12 @@ void ISpatial::Unregister()
 	{
 		// remove
 		xrSRWLockGuard guard(&spatial.space->db_lock, false);
-		// Checked again under the lock: another thread may have removed it meanwhile (null node_ptr in remove)
-		if (!spatial.node_ptr)
-			return;
-		spatial.space->remove(this);
-		spatial.node_ptr = nullptr;
-		spatial.sector = nullptr;
+        if (spatial.node_ptr)
+        {
+            spatial.space->remove(this);
+            spatial.node_ptr = nullptr;
+            spatial.sector = nullptr;
+        }
 	}
 	else
 	{
@@ -136,15 +141,16 @@ void ISpatial::Move()
 {
 	if (spatial.node_ptr)
 	{
-		//*** check if we are supposed to correct it's spatial location
-		if (spatial_inside())	
-			return;		// ???
+        xrSRWLockGuard guard(&spatial.space->db_lock, false);
+        if (spatial.node_ptr)
+        {
+            //*** check if we are supposed to correct it's spatial location
+            if (spatial_inside())
+                return;		// ???
 
-		xrSRWLockGuard guard(&spatial.space->db_lock, false);
-		if (!spatial.node_ptr)
-			return; // unregistered by another thread meanwhile
-		spatial.space->remove(this);
-		spatial.space->insert(this);
+            spatial.space->remove(this);
+            spatial.space->insert(this);
+        }
 	}
 	else
 	{
