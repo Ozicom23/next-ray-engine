@@ -19,6 +19,9 @@ public:
 	void SetHSResource(u32 uiSlot, ID3DShaderResourceView* pRes);
 	void SetCSResource(u32 uiSlot, ID3DShaderResourceView* pRes);
 #endif
+	// A texture's view replaced while it may be set here (texture streaming swaps a texture's surface mid-frame):
+	// every slot holding the old view gets the new one, so no slot keeps a pointer to a released view
+	void ReplaceView(ID3DShaderResourceView* from, ID3DShaderResourceView* to);
 
 private:
 	ID3DShaderResourceView* m_PSViews[CBackend::mtMaxPixelShaderTextures];

@@ -270,7 +270,11 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
 	}
 	if (surf) surf->AddRef();
 	_RELEASE(pSurface);
-	_RELEASE(m_pSRView);
+	// The old view is released only after the state cache stops pointing at it: texture streaming swaps a texture's
+	// surface while its view may be set for the next draw (a texture asked for its size mid-frame loads whole), and the
+	// cache would hand the released view to the driver (Wearable Devices' UI crashed NVIDIA's driver, issues #3, #7)
+	ID3DShaderResourceView* old_view = m_pSRView;
+	m_pSRView = NULL;
 
 	pSurface = surf;
 
@@ -330,6 +334,12 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
 		}
 		else
 			CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+	}
+
+	if (old_view)
+	{
+		SRVSManager.ReplaceView(old_view, m_pSRView);
+		old_view->Release();
 	}
 }
 
