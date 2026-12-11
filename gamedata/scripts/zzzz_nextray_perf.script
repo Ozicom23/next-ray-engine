@@ -32,6 +32,9 @@
 
 local log_prefix = "* [neXt-Ray perf] "
 
+-- Which patches are on, set in on_game_start
+local da_on, surge_on, tdss_on, sim_on, guards_on = false, false, false, false, false
+
 local function msg(fmt, ...)
 	log(log_prefix .. string.format(fmt, ...))
 end
@@ -391,7 +394,6 @@ end
 
 ---------------------------------------------------------------------------------------------------------------------
 
-local da_on, surge_on, tdss_on, sim_on, guards_on = false, false, false, false, false
 local reported = false
 local reported_after = 0
 
