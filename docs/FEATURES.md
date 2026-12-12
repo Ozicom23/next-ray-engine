@@ -24,7 +24,7 @@ DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only). Video > Advanced.
 |---|---|---|
 | `r4_framegen` | `off` | frame generation: `off`, `fsr`, `xess` (needs an upscaler) |
 | `r4_framegen_async` | 1 | FSR frame generation on the async compute queue |
-| `r4_vrs` | 1 | variable rate shading where the image is flat |
+| `r4_vrs` | 0 | variable rate shading where the image is flat |
 | `r4_shader_precompile` | 1 | the level's shaders compiled ahead after a settings change |
 | `r__frame_time_smoothing` | 1 | smoother frame times |
 
