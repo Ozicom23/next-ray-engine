@@ -517,6 +517,14 @@ static bool patch_3dss_lens_shader(LPCSTR sh_name, LPCSTR data, xr_string& patch
 	static const struct { LPCSTR pattern, replacement; } rules[] = {
 		{ "I.hpos.xy * screen_res.zw", "I.hpos.xy * (nextray_lens_res.x > 0 ? nextray_lens_res.zw : screen_res.zw)" },
 		{ "owc_axis * screen_res.xy", "owc_axis * (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy)" },
+		// Sizes in screen pixels, larger by the upscale ratio at render resolution (issue #13): night vision's grain, scan
+		// lines and sharpening, the thermal picture's blocks (rounded up to whole render pixels, all the heat has), the
+		// see-through scope body's blur
+		{ "float2 pixel = 1.0 / screen_res.xy;", "float2 pixel = 1.0 / (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy);" },
+		{ "float2(3.0, 3.0) / screen_res.xy", "float2(3.0, 3.0) / (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy)" },
+		{ "tc.y * screen_res.y * 2.0", "tc.y * (nextray_lens_res.x > 0 ? nextray_lens_res.y : screen_res.y) * 2.0" },
+		{ "? int(current_zoom) : 1;", "? max(1, ceil(int(current_zoom) * (nextray_lens_res.x > 0 ? screen_res.x * nextray_lens_res.z : 1))) : 1;" },
+		{ "screen_res.zw * HUD_SCENE_BLUR_STEP", "(nextray_lens_res.x > 0 ? nextray_lens_res.zw : screen_res.zw) * HUD_SCENE_BLUR_STEP" },
 	};
 	if (!strstr(data, rules[0].pattern))
 		return false;
@@ -665,7 +673,7 @@ SPS* CResourceManager::_CreatePS(LPCSTR _name)
 		{
 			src = patched.c_str();
 			src_size = u32(patched.size());
-			xr_strconcat(patched_name, name, "_nxlens2");
+			xr_strconcat(patched_name, name, "_nxlens3");
 			compile_name = patched_name;
 		}
 #endif

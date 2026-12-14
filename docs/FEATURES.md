@@ -14,6 +14,7 @@ DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only). Video > Advanced.
 | `r4_fsr_fp16` | 1 | FSR with 16-bit math |
 | `r4_upscaler_late_overlays` | 1 | gas mask, night vision and scopes drawn after the upscaler |
 | `r4_upscaler_scope_late` | 1 | 3DSS scope lenses drawn after the upscaler |
+| `r4_upscaler_lens_grade` | 1 | those lenses get the game's color grading too |
 | `r4_upscaler_pda_late` | 1 | PDA screen drawn after the upscaler |
 | `r4_upscaler_jitter` | 2 | camera jitter: 0 off, 1 on, 2 off while aiming through a lens |
 

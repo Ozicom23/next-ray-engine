@@ -373,6 +373,7 @@ CRenderTarget::CRenderTarget()
 	Device.dwRenderWidth = Device.dwWidth;
 	Device.dwRenderHeight = Device.dwHeight;
 	b_postprocess_upscaled = nullptr;
+	b_lens_grade = nullptr;
 	m_upscaler = GetUpscaler(RImplementation.o.upscaler);
 	m_upscale_enabled = false;
 	m_upscale_in_scene = false;
@@ -1379,7 +1380,24 @@ CRenderTarget::CRenderTarget()
 		rt_upscale_lens_depth.create("$user$nextray_lens_depth", m_upscale_output_w, m_upscale_output_h, D3DFMT_D24S8);
 		extern int ps_r4_upscaler_scope_late;
 		if (ps_r4_upscaler_scope_late)
-			rt_upscale_lens_src.create("$user$nextray_lens_src", m_upscale_output_w, m_upscale_output_h, D3DFMT_A16B16G16R16F, 1);
+		{
+			rt_upscale_lens_src.create(r4_RT_upscale_lens_src, m_upscale_output_w, m_upscale_output_h, D3DFMT_A16B16G16R16F, 1);
+			// The colour pass around them, with the headers its own shader includes (Screen Space Shaders')
+			string_path fn;
+			bool have = !RImplementation.o.dx11_hdr10; // r4_hdr10_on: combine_2 leaves the colours as they are, above 1 too
+			for (LPCSTR name : { "check_screenspace.h", "img_corrections.h", "tonemapping.h", "nextray_lens_grade.h" })
+			{
+				string_path file;
+				xr_strconcat(file, "r3\\", name);
+				have = have && FS.exist(fn, "$game_shaders$", file);
+			}
+			if (have)
+			{
+				rt_upscale_lens_lut.create(r4_RT_upscale_lens_lut, 1024, 32, D3DFMT_A16B16G16R16F, 1);
+				b_lens_grade = xr_new<CBlender_lens_grade>();
+				s_lens_grade.create(b_lens_grade, "r4\\lens_grade");
+			}
+		}
 		b_postprocess_upscaled = xr_new<CBlender_postprocess_upscaled>();
 		s_postprocess_upscaled.create(b_postprocess_upscaled, "r4\\postprocess_upscaled");
 
@@ -1518,6 +1536,7 @@ CRenderTarget::~CRenderTarget()
 		m_upscaler->ReleaseFeature();
 	g_svp_keep_main_prev = false;
 	xr_delete(b_postprocess_upscaled);
+	xr_delete(b_lens_grade);
 
 	_RELEASE(t_ss_async);
 

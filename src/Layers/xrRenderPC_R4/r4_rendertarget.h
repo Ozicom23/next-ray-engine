@@ -20,6 +20,7 @@ private:
 
 	// Upscaler (DLSS / FSR) state
 	IBlender* b_postprocess_upscaled;
+	IBlender* b_lens_grade;
 	class CUpscaler* m_upscaler;
 	bool m_upscale_enabled;
 	bool m_upscale_in_scene;
@@ -172,6 +173,7 @@ public:
 	ref_rt rt_upscale_depth;  // scene depth/stencil at render resolution, readable by the upscaler
 	ref_rt rt_upscale_output; // upscaled scene color at output resolution
 	ref_rt rt_upscale_overlay; // output resolution, the screen overlays draw here and are copied to rt_upscale_output
+	ref_rt rt_upscale_lens_lut;   // 1024 x 32: the colour pass undone, as a table (r4_upscaler_lens_grade)
 	ref_rt rt_upscale_lens_src;   // output resolution: the upscaled image the 3DSS lenses magnify (r4_upscaler_scope_late)
 	ref_rt rt_upscale_lens_depth; // output resolution: scene depth for the lenses, from rt_upscale_depth
 
@@ -407,6 +409,7 @@ public:
 	ref_shader s_postprocess;
 	ref_shader s_postprocess_msaa;
 	ref_shader s_postprocess_upscaled;
+	ref_shader s_lens_grade; // the colour pass for the 3DSS lenses after the upscaler (r4_upscaler_lens_grade)
 	ref_geom g_postprocess;
 	ref_shader s_menu;
 	ref_geom g_menu;
@@ -480,6 +483,7 @@ public:
 	void phase_fakescope(); //crookr
 	void phase_heatvision(); //--DSR-- HeatVision
 	void phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
+	void lens_grade_pass(const ref_rt& target, u32 element);
 	void phase_3DSSReticle_upscaled(); // the same over the upscaled image (r4_upscaler_scope_late)
 	void phase_lut();
 	void phase_smaa();

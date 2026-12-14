@@ -1,0 +1,15 @@
+// neXt-Ray: the 3DSS lenses, drawn over the image before the colour pass (nextray_lens_ungrade.ps), through the colour
+// pass into the upscaled image. Only where they drew: the rest of the image stays as it is
+#include "nextray_lens_grade.h"
+
+Texture2D s_lens;		// with the lenses
+Texture2D s_ungraded;	// without
+
+float4 main(v2p_lens I) : SV_Target
+{
+	const int3 pos = int3(I.hpos.xy, 0);
+	const float3 img = s_lens.Load(pos).rgb;
+	if (all(img == s_ungraded.Load(pos).rgb))
+		discard;
+	return float4(nextray_grade(saturate(img)), 1);
+}

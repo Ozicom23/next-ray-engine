@@ -216,8 +216,10 @@ namespace upscale_mask
 }
 
 // Scene depth at output resolution for the 3DSS lenses drawn after the upscaler (r4_upscaler_scope_late): each output
-// pixel takes the nearest render pixel's depth, so the held weapon still hides the lens where it did. Raw D3D11 like
-// the mask: the caller resets the context and RCache's state afterwards
+// pixel takes the nearest render pixel's depth, so the held weapon still hides the lens where it did. With a jitter
+// (the lenses) it takes the farthest of the four render pixels around its place in the jittered depth: with the nearest
+// one the scope's body hid the lens's edge in render pixel steps, and between the two the bright scene behind showed as
+// a flickering jagged line. Raw D3D11 like the mask: the caller resets the context and RCache's state afterwards
 namespace upscale_lens_depth
 {
 	ID3DShaderResourceView* s_srv = nullptr;
@@ -231,7 +233,7 @@ namespace upscale_lens_depth
 
 	const char* kShader =
 		"Texture2D<float> s_depth : register(t0);\n"
-		"cbuffer c : register(b0) { float4 scale; };\n" // render / output
+		"cbuffer c : register(b0) { float4 scale; float4 jitter; };\n" // render / output, render size - 1; x, y, on
 		"float4 vs(uint id : SV_VertexID) : SV_Position\n"
 		"{\n"
 		"	float2 uv = float2((id << 1) & 2, id & 2);\n"
@@ -239,7 +241,12 @@ namespace upscale_lens_depth
 		"}\n"
 		"float ps(float4 pos : SV_Position) : SV_Depth\n"
 		"{\n"
-		"	return s_depth.Load(int3(int2(pos.xy * scale.xy), 0));\n"
+		"	if (jitter.z == 0)\n"
+		"		return s_depth.Load(int3(int2(pos.xy * scale.xy), 0));\n"
+		"	int2 p = int2(floor(pos.xy * scale.xy + jitter.xy - 0.5)), last = int2(scale.zw);\n"
+		"	float a = s_depth.Load(int3(clamp(p, 0, last), 0)), b = s_depth.Load(int3(clamp(p + int2(1, 0), 0, last), 0));\n"
+		"	float c = s_depth.Load(int3(clamp(p + int2(0, 1), 0, last), 0)), d = s_depth.Load(int3(clamp(p + 1, 0, last), 0));\n"
+		"	return max(max(a, b), max(c, d));\n"
 		"}\n";
 
 	void release()
@@ -273,7 +280,7 @@ namespace upscale_lens_depth
 		if (SUCCEEDED(hr))
 		{
 			D3D11_BUFFER_DESC bd = {};
-			bd.ByteWidth = 16;
+			bd.ByteWidth = 32;
 			bd.Usage = D3D11_USAGE_DYNAMIC;
 			bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 			bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -306,7 +313,8 @@ namespace upscale_lens_depth
 		return !s_failed;
 	}
 
-	bool build(ID3DDepthStencilView* dsv, ID3DBaseTexture* depth, u32 rw, u32 rh, u32 ow, u32 oh)
+	bool build(ID3DDepthStencilView* dsv, ID3DBaseTexture* depth, u32 rw, u32 rh, u32 ow, u32 oh,
+	           const Fvector2* jitter = nullptr)
 	{
 		if (!dsv || !depth || !create_shaders())
 			return false;
@@ -334,7 +342,12 @@ namespace upscale_lens_depth
 		float* c = (float*)m.pData;
 		c[0] = float(rw) / float(ow);
 		c[1] = float(rh) / float(oh);
-		c[2] = c[3] = 0.f;
+		c[2] = float(rw - 1);
+		c[3] = float(rh - 1);
+		c[4] = jitter ? jitter->x : 0.f;
+		c[5] = jitter ? jitter->y : 0.f;
+		c[6] = jitter ? 1.f : 0.f;
+		c[7] = 0.f;
 		ctx->Unmap(s_cb, 0);
 
 		ctx->OMSetRenderTargets(0, nullptr, dsv);
@@ -364,20 +377,36 @@ void upscale_mask_release() { upscale_mask::release(); upscale_lens_depth::relea
 // 3DSS lenses after the upscaler (r4_upscaler_scope_late): drawn over the upscaled image at output resolution, and
 // magnifying it (their s_prev_frame, rt_Generic_temp, pointed at a copy of it), instead of the render resolution scene
 // before the upscaler. screen_res stays at render resolution (the lenses' position and heat reads); their screen
-// position comes from nextray_lens_res (the patch mod's lens shaders). The upscaler's jitter doesn't reach them here
+// position comes from nextray_lens_res (the patch mod's lens shaders). The upscaler's jitter doesn't reach them here.
+// The upscaled image has been through the colour pass (combine_2: grading, LUT), before which the lenses drew without an
+// upscaler: their own picture (thermal, night vision, reflections, the dark edge) missed it, too bright and flat
+// (issue #13). With r4_upscaler_lens_grade they draw over the image with that pass undone, in rt_upscale_overlay (free
+// until the overlays), and what they drew goes through it into the upscaled image
 void CRenderTarget::phase_3DSSReticle_upscaled()
 {
+	extern int ps_r4_upscaler_lens_grade;
 	const u32 ow = m_upscale_output_w, oh = m_upscale_output_h;
+	const bool grade = ps_r4_upscaler_lens_grade && s_lens_grade;
 	HW.pContext->CopyResource(rt_Generic_2->pSurface, rt_Position->pSurface);
-	HW.pContext->CopyResource(rt_upscale_lens_src->pSurface, rt_upscale_output->pSurface);
-	upscale_lens_depth::build(rt_upscale_lens_depth->pZRT, rt_upscale_depth->pSurface, m_upscale_render_w, m_upscale_render_h, ow, oh);
+	if (grade)
+	{
+		PIX_EVENT(lens_ungrade);
+		lens_grade_pass(rt_upscale_lens_lut, 2);
+		lens_grade_pass(rt_upscale_lens_src, 0);
+		RCache.OnFrameEnd();
+		HW.pContext->CopyResource(rt_upscale_overlay->pSurface, rt_upscale_lens_src->pSurface);
+	}
+	else
+		HW.pContext->CopyResource(rt_upscale_lens_src->pSurface, rt_upscale_output->pSurface);
+	upscale_lens_depth::build(rt_upscale_lens_depth->pZRT, rt_upscale_depth->pSurface, m_upscale_render_w, m_upscale_render_h, ow, oh,
+	                          &m_upscale_jitter);
 	RCache.OnFrameEnd();
 
 	ID3DBaseTexture* own = rt_Generic_temp->pTexture->surface_get();
 	rt_Generic_temp->pTexture->surface_set(rt_upscale_lens_src->pSurface);
 	RImplementation.upscale_lens_res.set(float(ow), float(oh), 1.f / float(ow), 1.f / float(oh));
 
-	u_setrt(ow, oh, rt_upscale_output->pRT, NULL, NULL, rt_upscale_lens_depth->pZRT);
+	u_setrt(ow, oh, grade ? rt_upscale_overlay->pRT : rt_upscale_output->pRT, NULL, NULL, rt_upscale_lens_depth->pZRT);
 	RCache.set_CullMode(CULL_CCW);
 	RCache.set_Stencil(FALSE);
 	RCache.set_ColorWriteEnable();
@@ -386,6 +415,46 @@ void CRenderTarget::phase_3DSSReticle_upscaled()
 	RImplementation.upscale_lens_res.set(0.f, 0.f, 0.f, 0.f);
 	rt_Generic_temp->pTexture->surface_set(own);
 	_RELEASE(own);
+
+	if (grade)
+	{
+		PIX_EVENT(lens_grade);
+		RCache.OnFrameEnd();
+		lens_grade_pass(rt_upscale_output, 1);
+		RCache.OnFrameEnd();
+	}
+}
+
+// A pass of s_lens_grade over the whole target: the quad in render pixels (screen_res), its viewport the target's, as
+// for the screen overlays
+void CRenderTarget::lens_grade_pass(const ref_rt& target, u32 element)
+{
+	u32 Offset = 0;
+	const float w = float(Device.dwRenderWidth), h = float(Device.dwRenderHeight);
+	u_setrt(target, nullptr, nullptr, nullptr);
+	set_viewport_size(HW.pContext, float(target->dwWidth), float(target->dwHeight));
+	RCache.set_CullMode(CULL_NONE);
+	RCache.set_Stencil(FALSE);
+	RCache.set_ColorWriteEnable();
+	FVF::TL* pv = (FVF::TL*)RCache.Vertex.Lock(4, g_combine->vb_stride, Offset);
+	pv->set(0, h, EPS_S, 1.f, 0, 0.f, 1.f); pv++;
+	pv->set(0, 0, EPS_S, 1.f, 0, 0.f, 0.f); pv++;
+	pv->set(w, h, EPS_S, 1.f, 0, 1.f, 1.f); pv++;
+	pv->set(w, 0, EPS_S, 1.f, 0, 1.f, 0.f); pv++;
+	RCache.Vertex.Unlock(4, g_combine->vb_stride);
+	RCache.set_Element(s_lens_grade->E[element]);
+	RCache.set_c("tnmp_a", ps_r2_tnmp_a);
+	RCache.set_c("tnmp_b", ps_r2_tnmp_b);
+	RCache.set_c("tnmp_c", ps_r2_tnmp_c);
+	RCache.set_c("tnmp_d", ps_r2_tnmp_d);
+	RCache.set_c("tnmp_e", ps_r2_tnmp_e);
+	RCache.set_c("tnmp_f", ps_r2_tnmp_f);
+	RCache.set_c("tnmp_w", ps_r2_tnmp_w);
+	RCache.set_c("tnmp_exposure", ps_r2_tnmp_exposure);
+	RCache.set_c("tnmp_gamma", ps_r2_tnmp_gamma);
+	RCache.set_c("tnmp_onoff", ps_r2_tnmp_onoff);
+	RCache.set_Geometry(g_combine);
+	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
