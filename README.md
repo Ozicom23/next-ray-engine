@@ -60,6 +60,11 @@ NVIDIA DLSS 4, AMD FSR 3.1 and Intel XeSS.
 **DLSS on Linux (Proton):** add `PROTON_ENABLE_NVAPI=1` to the game's Steam launch options
 (`PROTON_ENABLE_NVAPI=1 %command%`). Without it DLSS option isn't offered in game.
 
+**GAMMA with Screen Space Shaders 24** (since December 2026) has an upscaler setting of its own. Use neXt-Ray's
+(Video > Advanced) and leave the Screen Space Shaders one off: neXt-Ray's runs inside Screen Space Shaders 24's frame
+the same way, works on DX12 too, and also on the Steam Deck and on macOS, where the Screen Space Shaders one doesn't
+start.
+
 ### Frame generation
 <!-- screenshot -->
 FSR and XeSS frame generation.

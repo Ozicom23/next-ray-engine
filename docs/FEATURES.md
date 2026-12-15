@@ -3,7 +3,10 @@
 What neXt-Ray adds to Modded Exes, with the console commands and their defaults. Back to the [README](../README.md).
 
 ## Upscaling
-DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only). Video > Advanced.
+DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only). Video > Advanced. With Screen Space Shaders 24 (GAMMA since December
+2026) it runs as that one's upscaler, and Screen Space Shaders draws the scopes, PDA and overlays after it; keep the
+Screen Space Shaders upscaler (`ssfx_upscaler`) off. The four `late`/`lens` settings below are for setups without
+Screen Space Shaders 24.
 
 | Command | Default | |
 |---|---|---|
@@ -116,8 +119,8 @@ adaptive triggers. Options > Modded Exes > Controls > Gamepad.
 | `gp_gyro_sens` | 1.5 | gyro sensitivity |
 
 ## GAMMA's mods
-Cheaper versions of some of GAMMA's heaviest scripts (Dynamic Anomalies, Useful Idiots, 3DSS, Guards Spawner and
-others) and of Screen Space Shaders' shaders. The mods' files are not touched, and each patch only applies to the exact
+Cheaper versions of some of GAMMA's heaviest scripts (Dynamic Anomalies, Useful Idiots, Guards Spawner and others)
+and of a few Screen Space Shaders shaders. The mods' files are not touched, and each patch only applies to the exact
 version of the mod it was made for. A file `appdata\nextray_perf_off` turns the script patches off, `r4_shader_patches 0`
 the shader ones.
 
