@@ -549,7 +549,8 @@ static u32 count_of(LPCSTR data, LPCSTR what)
 static bool patch_3dss_lens_shader(LPCSTR sh_name, LPCSTR data, xr_string& patched)
 {
 	extern int ps_r4_upscaler_lens_patch;
-	if (!ps_r4_upscaler_lens_patch)
+	// Screen Space Shaders 24 (o.ssfx_core) draws the lenses after any upscaler at output resolution itself
+	if (!ps_r4_upscaler_lens_patch || RImplementation.o.ssfx_core)
 		return false;
 	if (stricmp(sh_name, "models_scope_reticle") && stricmp(sh_name, "models_scope_reticle_precise") &&
 		stricmp(sh_name, "transparent_hud"))
