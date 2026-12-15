@@ -41,9 +41,13 @@ namespace
 	{
 		ID3DTexture2D* staging = nullptr;
 		Fmatrix view_proj;
+		u32 used_w = 0, used_h = 0;
 	};
 	Slot s_slots[kSlots];
 	u32 s_width = 0, s_height = 0, s_tiles_w = 0, s_tiles_h = 0;
+	// The part of the depth buffer the scene was drawn into (top left): smaller than the buffer while Screen Space Shaders
+	// 24 renders at its render size into the full size one. Screen positions map onto it
+	u32 s_used_w = 0, s_used_h = 0, s_copy_used_w = 0, s_copy_used_h = 0;
 	// Ring of copies: written in order, read in order, at most kSlots in flight
 	u32 s_write = 0, s_read = 0;
 
@@ -277,12 +281,14 @@ void frame_begin(bool usable)
 		CopyMemory(&s_tiles[y * s_tiles_w], (const BYTE*)mapped.pData + y * mapped.RowPitch, s_tiles_w * sizeof(float));
 	HW.pContext->Unmap(s.staging, 0);
 	s_tiles_view_proj = s.view_proj;
+	s_used_w = s.used_w ? s.used_w : s_width;
+	s_used_h = s.used_h ? s.used_h : s_height;
 	s_tiles_valid = true;
 	if (s_stats)
 		s_frames_with_tiles++;
 }
 
-void capture(ID3DDepthStencilView* depth, const Fmatrix& view_proj)
+void capture(ID3DDepthStencilView* depth, const Fmatrix& view_proj, u32 used_w, u32 used_h)
 {
 	if (s_frozen || !active() || !depth || !create_shader())
 		return;
@@ -302,9 +308,13 @@ void capture(ID3DDepthStencilView* depth, const Fmatrix& view_proj)
 			HW.pContext->CopyResource(s_depth, tex);
 			s_copy_frame = Device.dwFrame;
 			s_copy_view_proj = view_proj;
+			s_copy_used_w = used_w && used_w <= s_width ? used_w : s_width;
+			s_copy_used_h = used_h && used_h <= s_height ? used_h : s_height;
 			reduce();
 			HW.pContext->CopyResource(s.staging, s_tiles_gpu);
 			s.view_proj = view_proj;
+			s.used_w = s_copy_used_w;
+			s.used_h = s_copy_used_h;
 			s_write++;
 		}
 	}
@@ -344,10 +354,10 @@ bool test_box(const Fbox& box, int kind)
 		return false;
 
 	const int tw = int(s_tiles_w), th = int(s_tiles_h);
-	const int tx0 = clampr(iFloor((min_x * 0.5f + 0.5f) * float(s_width)) / int(kTile) - kMargin, 0, tw - 1);
-	const int tx1 = clampr(iFloor((max_x * 0.5f + 0.5f) * float(s_width)) / int(kTile) + kMargin, 0, tw - 1);
-	const int ty0 = clampr(iFloor((0.5f - max_y * 0.5f) * float(s_height)) / int(kTile) - kMargin, 0, th - 1);
-	const int ty1 = clampr(iFloor((0.5f - min_y * 0.5f) * float(s_height)) / int(kTile) + kMargin, 0, th - 1);
+	const int tx0 = clampr(iFloor((min_x * 0.5f + 0.5f) * float(s_used_w)) / int(kTile) - kMargin, 0, tw - 1);
+	const int tx1 = clampr(iFloor((max_x * 0.5f + 0.5f) * float(s_used_w)) / int(kTile) + kMargin, 0, tw - 1);
+	const int ty0 = clampr(iFloor((0.5f - max_y * 0.5f) * float(s_used_h)) / int(kTile) - kMargin, 0, th - 1);
+	const int ty1 = clampr(iFloor((0.5f - min_y * 0.5f) * float(s_used_h)) / int(kTile) + kMargin, 0, th - 1);
 	for (int ty = ty0; ty <= ty1; ty++)
 	{
 		const float* row = &s_tiles[ty * tw];
@@ -383,8 +393,8 @@ bool depth_copy(ID3DShaderResourceView*& srv, Fmatrix& view_proj, u32& width, u3
 		return false;
 	srv = s_depth_srv;
 	view_proj = s_copy_view_proj;
-	width = s_width;
-	height = s_height;
+	width = s_copy_used_w;
+	height = s_copy_used_h;
 	return true;
 }
 

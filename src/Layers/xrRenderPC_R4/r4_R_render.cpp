@@ -277,7 +277,7 @@ void CRender::Render()
 		Target->disable_aniso();
 		// Scene depth without HUD, for the occlusion culling of a later frame
 		if (hiz_frame)
-			hiz::capture(HW.pBaseZB, Device.mFullTransform);
+			hiz::capture(HW.pBaseZB, Device.mFullTransform, Device.dwRenderWidth, Device.dwRenderHeight);
 	}
 
 	//  Redotix99: for 3D Shader Based Scopes 	
