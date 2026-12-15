@@ -641,6 +641,8 @@ public:
 	void upscale_begin_scene();
 	void upscale_end_scene();
 	void phase_upscale();
+	bool phase_upscale_sss(); // r4_upscaler in Screen Space Shaders 24's path (m_upscale_sss)
+	bool m_upscale_sss = false; // r4_upscaler runs as Screen Space Shaders 24's upscaler (o.ssfx_core, ssfx_upscaler off)
 	void upscale_hud_ui_depth();
 	void phase_pda_upscaled();
 

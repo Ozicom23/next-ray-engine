@@ -113,6 +113,10 @@ jobs:
         $xess = "./src/3rd party/Intel-XeSS"
         copy-item -path "$xess/bin/libxess.dll", "$xess/bin/libxess_fg.dll", "$xess/bin/libxell.dll" -destination "./package/bin"
         copy-item -path "$xess/LICENSE.txt" -destination "./package/bin/libxess_LICENSE.txt"
+        # Screen Space Shaders 24: Streamline's DLLs (the exes link sl.interposer.dll), and a current shader compiler next to
+        # the exes: the 2013 d3dcompiler_47 of Proton and Wine prefixes (Steam Deck, macOS) can't compile Atmospherics 2.69
+        copy-item -path "./src/lib/sl.*.dll" -destination "./package/bin"
+        copy-item -path "${env:ProgramFiles(x86)}/Windows Kits/10/Redist/D3D/x64/d3dcompiler_47.dll" -destination "./package/bin"
 
     - name: Upload package
       uses: actions/upload-artifact@v7.0.2

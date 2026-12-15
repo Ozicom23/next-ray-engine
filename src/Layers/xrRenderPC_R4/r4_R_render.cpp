@@ -116,6 +116,12 @@ void CRender::Render()
 
     Device.dwWidth = Device.Target_Width;
     Device.dwHeight = Device.Target_Height;
+    if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
+    {
+    	Device.dwRenderWidth = Device.dwWidth;
+    	Device.dwRenderHeight = Device.dwHeight;
+    	RCache.constants_epoch++;
+    }
 
 	rmNormal();
 
@@ -158,6 +164,12 @@ void CRender::Render()
 
     Device.dwWidth = Device.Real_Width;
     Device.dwHeight = Device.Real_Height;
+    if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
+    {
+    	Device.dwRenderWidth = Device.dwWidth;
+    	Device.dwRenderHeight = Device.dwHeight;
+    	RCache.constants_epoch++;
+    }
 
 	if ((Device.dwFrame % (u32)ps_r__tex_evict_interval) == 0)
 		dxRenderDeviceRender::Instance().Resources->EvictStalledTextures();

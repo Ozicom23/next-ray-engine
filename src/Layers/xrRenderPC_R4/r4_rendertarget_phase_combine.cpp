@@ -685,9 +685,15 @@ void CRenderTarget::phase_combine()
         // Reset to Target Resolution
         Device.dwWidth = Device.Target_Width;
         Device.dwHeight = Device.Target_Height;
+        if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
+        {
+        	Device.dwRenderWidth = Device.dwWidth;
+        	Device.dwRenderHeight = Device.dwHeight;
+        	RCache.constants_epoch++;
+        }
         set_viewport_size(HW.pContext, Device.dwWidth, Device.dwHeight);
 
-        if (ps_ssfx_upscaler <= Device.Upscalers::NONE || RImplementation.o.dx10_msaa)
+        if ((ps_ssfx_upscaler <= Device.Upscalers::NONE && !m_upscale_sss) || RImplementation.o.dx10_msaa)
         {
             if (RImplementation.o.ssfx_taa && ps_ssfx_taa.x > 0)
             {
@@ -710,6 +716,10 @@ void CRenderTarget::phase_combine()
 
             switch (ps_ssfx_upscaler)
             {
+            case Device.Upscalers::NONE: // r4_upscaler (DLSS, FSR, XeSS)
+                if (!phase_upscale_sss())
+                    HW.pContext->CopyResource(RImplementation.Target->rt_sceneAA->pSurface, RImplementation.Target->rt_Generic_0->pSurface);
+                break;
             case Device.Upscalers::FSR:
                 phase_ssfx_fsr();
                 phase_ssfx_dlss_sharp();
@@ -786,6 +796,12 @@ void CRenderTarget::phase_combine()
         {
             Device.dwWidth = Device.Real_Width;
             Device.dwHeight = Device.Real_Height;
+            if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
+            {
+            	Device.dwRenderWidth = Device.dwWidth;
+            	Device.dwRenderHeight = Device.dwHeight;
+            	RCache.constants_epoch++;
+            }
             set_viewport_size(HW.pContext, Device.Real_Width, Device.Real_Height);
 
             phase_blur();
@@ -803,6 +819,12 @@ void CRenderTarget::phase_combine()
 
             Device.dwWidth = Device.Target_Width;
             Device.dwHeight = Device.Target_Height;
+            if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
+            {
+            	Device.dwRenderWidth = Device.dwWidth;
+            	Device.dwRenderHeight = Device.dwHeight;
+            	RCache.constants_epoch++;
+            }
             set_viewport_size(HW.pContext, Device.dwWidth, Device.dwHeight);
 
             if (!RImplementation.o.ssfx_bloom) // Vanilla Bloom after resolution restore

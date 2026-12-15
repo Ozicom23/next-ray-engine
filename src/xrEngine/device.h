@@ -72,6 +72,9 @@ public:
     u32 Real_Height;
 
     float Current_RenderScale = 1.0f;
+    // r4_upscaler running as Screen Space Shaders 24's upscaler (its render size, 0: not): Device_CalcUpscaling keeps it
+    // when ssfx_upscaler is off
+    u32 External_Upscale_Width = 0, External_Upscale_Height = 0;
 
     typedef enum Upscalers
     {
@@ -574,7 +577,13 @@ public:
             0.33f	// Ultra Performance
         */
 
-        if (ps_ssfx_upscaler == 0)
+        if (ps_ssfx_upscaler == 0 && External_Upscale_Width)
+        {
+            Real_Width = External_Upscale_Width;
+            Real_Height = External_Upscale_Height;
+            Current_RenderScale = float(Real_Width) / float(Target_Width);
+        }
+        else if (ps_ssfx_upscaler == 0)
         {
             Real_Width = Target_Width;
             Real_Height = Target_Height;

@@ -396,6 +396,11 @@ CRenderTarget::CRenderTarget()
 	m_lens_before_upscale = false;
 	m_overlay_target = nullptr;
 
+	RImplementation.upscale_sss = false;
+	Device.External_Upscale_Width = Device.External_Upscale_Height = 0;
+	// With Screen Space Shaders 24's own upscaler (ssfx_upscaler) on, that one upscales
+	if (m_upscaler && RImplementation.o.ssfx_core && ps_ssfx_upscaler > 0)
+		m_upscaler = nullptr;
 	if (m_upscaler)
 	{
 		u32 quality = ps_r4_upscaler_quality;
@@ -406,6 +411,16 @@ CRenderTarget::CRenderTarget()
 			m_upscale_jitter_phases = CUpscaler::GetJitterPhaseCount(m_upscale_render_w, m_upscale_output_w);
 			Device.dwRenderWidth = m_upscale_render_w;
 			Device.dwRenderHeight = m_upscale_render_h;
+			if (RImplementation.o.ssfx_core && !RImplementation.o.dx10_msaa)
+			{
+				// Screen Space Shaders 24 renders the scene at Real_Width and calls phase_upscale_sss where its own
+				// upscalers would run
+				m_upscale_sss = true;
+				RImplementation.upscale_sss = true;
+				Device.Real_Width = Device.External_Upscale_Width = m_upscale_render_w;
+				Device.Real_Height = Device.External_Upscale_Height = m_upscale_render_h;
+				Device.Current_RenderScale = float(m_upscale_render_w) / float(m_upscale_output_w);
+			}
 		}
 		else
 		{
