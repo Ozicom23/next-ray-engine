@@ -25,6 +25,9 @@
 #include "blender_nightvision.h"
 #include "blender_lut.h"
 
+#include "NGXWrapper.h"
+#include "FSR3Wrapper.h"
+
 // HDR10
 #include "blender_hdr10_bloom.h"
 #include "blender_hdr10_lens_flare.h"
@@ -491,6 +494,8 @@ CRenderTarget::CRenderTarget()
 	b_ssfx_ssr = xr_new<CBlender_ssfx_ssr>(); // SSR
 	b_ssfx_volumetric_blur = xr_new<CBlender_ssfx_volumetric_blur>(); // Volumetric Blur
 	b_ssfx_ao = xr_new<CBlender_ssfx_ao>(); // AO
+    b_ssfx_dlss = xr_new<CBlender_ssfx_dlss>(); // DLSS
+    b_ssfx_terrain = xr_new<CBlender_ssfx_terrain>();
 
 	// HDAO
 	b_hdao_cs = xr_new<CBlender_CS_HDAO>();
@@ -535,7 +540,11 @@ CRenderTarget::CRenderTarget()
 	}
 	//	NORMAL
 	{
-		u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+		// Render size: r4_upscaler's (dwRenderWidth) or, with Screen Space Shaders 24's own upscaler (ssfx_upscaler),
+		// its Real_Width. Only one of them runs at a time; without both all these sizes are the screen's
+		const bool ssfx_ups = ps_ssfx_upscaler > 0;
+		u32 w = ssfx_ups ? Device.Real_Width : Device.dwRenderWidth, h = ssfx_ups ? Device.Real_Height : Device.dwRenderHeight;
+		u32 w_target = ssfx_ups ? Device.Target_Width : m_upscale_output_w, h_target = ssfx_ups ? Device.Target_Height : m_upscale_output_h;
 		rt_Position.create(r2_RT_P, w, h, D3DFMT_A16B16G16R16F, SampleCount);
 
 		if (RImplementation.o.dx10_msaa)
@@ -543,7 +552,7 @@ CRenderTarget::CRenderTarget()
 			rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, D3DFMT_D24S8, SampleCount);
 		}
 
-		rt_tempzb.create("$user$temp_zb", w, h, D3DFMT_D24S8); // Redotix99: for 3D Shader Based Scopes
+		rt_tempzb.create("$user$temp_zb", w_target, h_target, D3DFMT_D24S8); // Redotix99: for 3D Shader Based Scopes
 
 		// select albedo & accum
 		if (RImplementation.o.mrtmixdepth)
@@ -603,7 +612,7 @@ CRenderTarget::CRenderTarget()
 			rt_Generic_temp.create("$user$generic_temp", w, h, D3DFMT_A8R8G8B8, RImplementation.o.dx10_msaa ? SampleCount : 1);
 		}
 
-		rt_dof.create(r2_RT_dof, w, h, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8);
+		rt_dof.create(r2_RT_dof, w_target, h_target, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8);
 
 		// Copies of the backbuffer, always at output resolution (differs from w,h with DLSS)
 		const u32 out_w = m_upscale_output_w, out_h = m_upscale_output_h;
@@ -652,20 +661,34 @@ CRenderTarget::CRenderTarget()
 		rt_pp_bloom.create(r2_RT_pp_bloom, w, h, D3DFMT_A8R8G8B8);
 
 		// Screen Space Shaders Stuff
-		rt_ssfx_taa.create(r2_RT_ssfx_taa, w, h, D3DFMT_A16B16G16R16F, SampleCount); // Temp RT
+        //
+        // Buffers at Target resolution
+        rt_sceneFinal.create(r2_RT_sceneFinal, w_target, h_target, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8, 1);
+        rt_sceneAA.create(r2_RT_sceneAA, w_target, h_target, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8, 1, true); // UAV ( Upscalers Output )        
 
-		if (RImplementation.o.dx11_hdr10)
-			rt_ssfx_prev_frame.create(r2_RT_ssfx_prev_frame, w, h, D3DFMT_A16B16G16R16F); // Temp RT
-		else
-			rt_ssfx_prev_frame.create(r2_RT_ssfx_prev_frame, w, h, D3DFMT_A8R8G8B8); // Temp RT
+        rt_upscaled_pos.create(r2_RT_upscaled_pos, w_target, h_target, D3DFMT_A16B16G16R16F);
+        rt_upscaled_heat.create(r2_RT_upscaled_heat, w_target, h_target, D3DFMT_A8R8G8B8);
+        rt_upscaled_pos_pv.create(r2_RT_upscaled_pos_pv, w_target, h_target, D3DFMT_A16B16G16R16F); // Pos.xy, Depth, Heat
+        rt_upscaled_data_pv.create(r2_RT_upscaled_data_pv, w_target, h_target, D3DFMT_A8R8G8B8); // Prev HUD, MV History
+
+        rt_ssfx_3dssmask.create("$user$3dssmask", w_target, h_target, D3DFMT_L8);
+
+        // ----------------------------
+
+        // TAA
+        {
+            rt_ssfx_taa_data.create(r2_RT_ssfx_taa_data, w_target, h_target, D3DFMT_A16B16G16R16F, SampleCount); // TAA data (MV, Depth, MV Len history)
+            rt_ssfx_taa_pv_frame.create(r2_RT_ssfx_taa_pv_frame, w, h, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8); // TAA Prev Frame
+        }
 
 		rt_ssfx_motion_vectors.create(r2_RT_ssfx_motion_vectors, w, h, D3DFMT_A16B16G16R16F, SampleCount); // HUD mask & Velocity buffer
-		
+
 		rt_ssfx.create(r2_RT_ssfx, w, h, D3DFMT_A8R8G8B8); // Temp RT
 		rt_ssfx_temp.create(r2_RT_ssfx_temp, w, h, D3DFMT_A8R8G8B8); // Temp RT
 		rt_ssfx_temp2.create(r2_RT_ssfx_temp2, w, h, D3DFMT_A8R8G8B8); // Temp RT
 		rt_ssfx_temp3.create(r2_RT_ssfx_temp3, w, h, D3DFMT_A8R8G8B8); // Temp RT
-
+        
+        rt_ssfx_pos_special.create(r2_RT_ssfx_pos_special, w, h, D3DFMT_A16B16G16R16F, 1); // Volumetric Acc
 		rt_ssfx_accum.create(r2_RT_ssfx_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount); // Volumetric Acc
 		rt_ssfx_ssr.create(r2_RT_ssfx_ssr, w, h, D3DFMT_A8R8G8B8); // SSR Acc
 		rt_ssfx_water.create(r2_RT_ssfx_water, w, h, D3DFMT_A8R8G8B8); // Water Acc
@@ -702,7 +725,12 @@ CRenderTarget::CRenderTarget()
 		rt_ssfx_volumetric.create(r2_RT_ssfx_volumetric, w / 8.0f, h / 8.0f, D3DFMT_A16B16G16R16F); // Volumetric
 		rt_ssfx_volumetric_tmp.create(r2_RT_ssfx_volumetric_tmp, w / 8.0f, h / 8.0f, D3DFMT_A16B16G16R16F); // Volumetric
 		rt_ssfx_rain.create(r2_RT_ssfx_rain, w / 8.0f, h / 8.0f, D3DFMT_A8R8G8B8); // Rain refraction buffer
-		rt_ssfx_water_waves.create(r2_RT_ssfx_water_waves, 512, 512, D3DFMT_A8R8G8B8); // Water Waves
+        rt_ssfx_rain_ripples_prev.create(r2_RT_ssfx_rain_ripples_prev, 512, 512, D3DFMT_G16R16F, 1); // Rain ripples
+        rt_ssfx_rain_ripples.create(r2_RT_ssfx_rain_ripples, 512, 512, D3DFMT_G16R16F, -1); // Rain ripples ( Mipmaps )
+        rt_ssfx_terrain_height.create(r2_RT_ssfx_terrain_h, 2048, 2048, D3DFMT_A8R8G8B8, -1); // Height data x 4 (Mipmaps)
+
+        rt_ssfx_water_waves.create(r2_RT_ssfx_water_waves, 256, 256, D3DFMT_A8R8G8B8, -1); // Water Waves ( Mipmaps )
+        rt_ssfx_water_waves_tmp.create(r2_RT_ssfx_water_waves_tmp, 256, 256, D3DFMT_A8R8G8B8, 1); // Water Waves temp
 
 		rt_ssfx_prevPos.create(r2_RT_ssfx_prevPos, w, h, D3DFMT_A16B16G16R16F, SampleCount);
 
@@ -755,6 +783,7 @@ CRenderTarget::CRenderTarget()
 	s_occq.create(b_occq, "r2\\occq");
 
 	// Screen Space Shaders Stuff
+    s_ssfx_special_pos.create("ssfx_special_pos"); // Special Pos buffer ( No HUD POS, POS and MAT_ID )
 	s_ssfx_fog_scattering.create(b_ssfx_fog_scattering, "ssfx_fog_scattering"); // SSS Fog Scattering
 	s_ssfx_motion_blur.create(b_ssfx_motion_blur, "ssfx_motion_blur"); // SSS Motion Blur
 	s_ssfx_taa.create(b_ssfx_taa, "ssfx_taa"); // SSS TAA
@@ -769,18 +798,25 @@ CRenderTarget::CRenderTarget()
 	s_ssfx_volumetric_blur.create(b_ssfx_volumetric_blur, "ssfx_volumetric_blur"); // Volumetric Blur
 	
 	s_ssfx_water_ssr.create("ssfx_water_ssr"); // Water SSR
-	s_ssfx_water.create("ssfx_water"); // Water
+	//s_ssfx_water.create("ssfx_water"); // Water
 	s_ssfx_water_blur.create(b_ssfx_water_blur, "ssfx_water_blur"); // Water
 
 	s_ssfx_ao.create(b_ssfx_ao, "ssfx_ao"); // SSR
 
-	// SSS 23: Deprecated
-	/*string32 cskin_buffer;
+    s_ssfx_3dss_mask.create("ssfx_3dss_mask");
+    s_ssfx_3dss_edge.create("ssfx_3dss_border");
+    s_ssfx_dlss.create(b_ssfx_dlss, "ssfx_upscale_pos"); // DLSS
+
+    if (RImplementation.o.ssfx_ice)
+        s_ssfx_ice.create("ssfx_ice"); // Ice Shader
+
+    // SSS 23: Deprecated
+	string32 cskin_buffer;
 	for (int skin_num = 0; skin_num < 5; skin_num++)
 	{
 		sprintf(cskin_buffer, "ssfx_hud_skin%i", skin_num);
 		s_ssfx_hud[skin_num].create(cskin_buffer);
-	}*/
+	}
 
 	// DIRECT (spot)
 	D3DFORMAT depth_format = (D3DFORMAT)RImplementation.o.HW_smap_FORMAT;
@@ -792,6 +828,20 @@ CRenderTarget::CRenderTarget()
 
 		u32 size = RImplementation.o.smapsize;
 		rt_smap_depth.create(r2_RT_smap_depth, size, size, depth_format);
+
+        if (RImplementation.o.ssfx_core)
+        {
+            LPCSTR smap_name[] = { r2_RT_sun_smap_depth0, r2_RT_sun_smap_depth1, r2_RT_sun_smap_depth2 };
+
+            for (int i = 0; i < 3; ++i)
+            {
+                int ResFactor = size;
+                if (ps_ssfx_sun_resolution[i] > 0)
+                    ResFactor = std::min(4096, std::max(512, int(ps_ssfx_sun_resolution[i])));
+
+                rt_sun_smap_depth[i].create(smap_name[i], ResFactor, ResFactor, depth_format);
+            }
+        }
 
 		if (RImplementation.o.dx10_minmax_sm)
 		{
@@ -1444,7 +1494,8 @@ int ps_r4_post_pingpong = 1;
 
 void CRenderTarget::post_chain_begin()
 {
-	m_post_chain = ps_r4_post_pingpong && !RImplementation.o.dx10_msaa && rt_Color->dwWidth == rt_Generic_0->dwWidth &&
+	// Not with Screen Space Shaders 24's core shaders: their post chain has its own targets (rt_sceneFinal, rt_sceneAA)
+	m_post_chain = ps_r4_post_pingpong && !RImplementation.o.dx10_msaa && !RImplementation.o.ssfx_core && rt_Color->dwWidth == rt_Generic_0->dwWidth &&
 		rt_Color->dwHeight == rt_Generic_0->dwHeight && rt_Color->fmt == rt_Generic_0->fmt;
 	m_post_swaps = 0;
 }
@@ -1665,6 +1716,8 @@ CRenderTarget::~CRenderTarget()
 	xr_delete(b_smaa);
 
 	// [ SSS Stuff ]
+    g_FSR3Wrapper.Destroy(); // FSR
+    xr_delete(b_ssfx_dlss); // DLSS
 	xr_delete(b_ssfx_fog_scattering); // SSS MotionBlur
 	xr_delete(b_ssfx_motion_blur); // SSS MotionBlur
 	xr_delete(b_ssfx_taa); // SSS TAA

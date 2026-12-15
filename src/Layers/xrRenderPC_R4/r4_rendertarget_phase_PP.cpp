@@ -635,7 +635,9 @@ void CRenderTarget::upscale_begin_scene()
 {
 	m_upscale_done = false;
 	m_upscale_hud_depth = false;
-	if (!m_upscale_enabled || m_upscale_in_scene)
+	// Screen Space Shaders 24's core shaders (o.ssfx_core) run their own post chain and upscaler (ssfx_upscaler):
+	// r4_upscaler doesn't fit into it yet, the scene stays at full resolution
+	if (!m_upscale_enabled || m_upscale_in_scene || RImplementation.o.ssfx_core)
 		return;
 	m_upscale_in_scene = true;
 

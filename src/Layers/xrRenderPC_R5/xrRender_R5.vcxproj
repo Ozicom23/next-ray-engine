@@ -145,7 +145,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -180,7 +180,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='ProfiledDX11|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>XRCORE_PROFILER;USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -221,7 +221,7 @@
       <OmitFramePointers>false</OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>XRCORE_PROFILER;USE_VERIFY_IN_RELEASE;USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -260,7 +260,7 @@
       <OmitFramePointers>false</OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>XRCORE_PROFILER;USE_VERIFY_IN_RELEASE;USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -299,7 +299,7 @@
       <OmitFramePointers>false</OmitFramePointers>
       <EnableFiberSafeOptimizations>false</EnableFiberSafeOptimizations>
       <WholeProgramOptimization>false</WholeProgramOptimization>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>XRCORE_PROFILER;USE_VERIFY_IN_RELEASE;_DISABLE_VECTOR_ANNOTATION;_DISABLE_STRING_ANNOTATION;USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>NotSet</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -331,7 +331,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release-AVX|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;.;..\xrRenderPC_R4;$(SolutionDir)3rd party\imgui\;$(SolutionDir)3rd party\luajit-2\src\;$(SolutionDir)3rd party\luabind\;$(SolutionDir)xrCore;$(xrSdkDir)include;$(XRAY_16X_LIBS)OpenAutomate\inc;$(XRAY_16X_LIBS)nvapi;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>USE_DX11;USE_DX12;WIN32;NDEBUG;_WINDOWS;_USRDLL;XRRENDER_R4_EXPORTS;_SECURE_SCL=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <EnableEnhancedInstructionSet>AdvancedVectorExtensions</EnableEnhancedInstructionSet>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -657,6 +657,7 @@
     <ClCompile Include="..\xrRender\dxObjectSpaceRender.cpp" />
     <ClCompile Include="..\xrRender\dxParticleCustom.cpp" />
     <ClCompile Include="..\xrRender\dxRainRender.cpp" />
+    <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_ssfx.cpp" />
     <ClCompile Include="..\xrRender\dxRenderDeviceRender_bus.cpp" />
     <ClCompile Include="..\xrRender\rendertarget_phase_bus.cpp" />
     <ClCompile Include="..\xrRenderDX10\dx10GpuTimeline.cpp" />
@@ -805,7 +806,7 @@
     <ClCompile Include="..\xrRenderPC_R4\r4_xess.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_xefg.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_fsr3.cpp">
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\r4_perf_overlay.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_gpu_memory.cpp" />
@@ -818,84 +819,84 @@
     <ClCompile Include="..\xrRenderPC_R4\r4_upscaler.cpp" />
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\components\fsr3upscaler\ffx_fsr3upscaler.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_object_management.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_assert.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_message.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <!-- FSR 3.1 frame generation (FidelityFX SDK v1.1.4): AMD's D3D12 backend, frame interpolation swap chain, optical
          flow and frame interpolation; shader blobs generated in CI by compile_shaders_dx12.ps1 -->
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\components\frameinterpolation\ffx_frameinterpolation.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\components\opticalflow\ffx_opticalflow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\dx12\ffx_dx12.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\dx12\FrameInterpolationSwapchain\FrameInterpolationSwapchainDX12.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\dx12\FrameInterpolationSwapchain\FrameInterpolationSwapchainDX12_DebugPacing.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\dx12\FrameInterpolationSwapchain\FrameInterpolationSwapchainDX12_Helpers.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\dx12\FrameInterpolationSwapchain\FrameInterpolationSwapchainDX12_UiComposition.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\shared\ffx_shader_blobs.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\shared\blob_accessors\ffx_frameinterpolation_shaderblobs.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\backends\shared\blob_accessors\ffx_opticalflow_shaderblobs.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_breadcrumbs_list.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\components;$(SolutionDir)3rd party\FidelityFX-FSR3\src\backends\shared;$(SolutionDir)3rd party\FidelityFX-FSR3\src\libs;$(SolutionDir)3rd party\FidelityFX-FSR3\generated_dx12;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR;FFX_FI;FFX_OF;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\r4_vrs.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_framegen.cpp">
-      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\FidelityFX-FSR3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_PP.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_rendertarget_phase_rain.cpp" />

@@ -49,6 +49,7 @@ public:
 		u32 ssfx_terrain : 1;
 		u32 ssfx_volumetric : 1;
 		u32 ssfx_water : 1;
+        u32 ssfx_ice : 1;
 		u32 ssfx_ao : 1;
 		u32 ssfx_il : 1;
 		u32 ssfx_core : 1;
@@ -210,6 +211,12 @@ public:
 	bool m_bFirstFrameAfterReset; // Determines weather the frame is the first after resetting device.
 	xr_vector<sun::cascade> m_sun_cascades;
 
+    u32 m_sun_frame[3];
+    Fmatrix m_sun_savematrix[3];
+
+    LPCSTR MapTextures[4]; // Buffer for 4 height textures
+    bool UpdateSSFXTerrain_Textures;
+
 	CFrustum rainwet_cull_frustum;
 	Fvector3 rainwet_cull_COP;
 	Fmatrix rainwet_cull_xform;
@@ -248,6 +255,7 @@ public:
 	void render_rain();
 
 	void render_sun_cascade(u32 cascade_ind);
+	void render_sun_cascade_sss24(u32 cascade_ind); // R_sun.cpp, with Screen Space Shaders 24 (o.ssfx_core)
 	void init_cacades();
 	void render_sun_cascades();
 

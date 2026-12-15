@@ -333,7 +333,7 @@ static bool patch_tree_instancing_shader(LPCSTR data, xr_string& patched)
 
 //--------------------------------------------------------------------------------------------------------------
 SVS* CResourceManager::_CreateVS(LPCSTR _name)
-{
+{  
 	PROF_EVENT("CResourceManager::_CreateVS", PROF_CAT(Streaming));
 	// compile under compileGuard only, so creationGuard users (render thread) don't wait for D3DCompile
 	xrCriticalSectionGuard compile_guard(compileGuard);

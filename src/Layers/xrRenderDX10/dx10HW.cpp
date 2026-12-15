@@ -579,7 +579,7 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     R = S_OK;
 #elif defined(USE_DX11)
     D3D_FEATURE_LEVEL pFeatureLevels[] = {
-        // D3D_FEATURE_LEVEL_11_1,
+        D3D_FEATURE_LEVEL_11_1,
         D3D_FEATURE_LEVEL_11_0,
         // D3D_FEATURE_LEVEL_10_1,
         // D3D_FEATURE_LEVEL_10_0,
@@ -601,7 +601,7 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
         nullptr,
         create_device_flags,
         pFeatureLevels,
-        1,
+        ARRAYSIZE(pFeatureLevels),
         D3D11_SDK_VERSION,
         &device,
         &FeatureLevel,
