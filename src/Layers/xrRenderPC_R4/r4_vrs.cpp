@@ -3,7 +3,7 @@
 #include "r4_rendertarget.h"
 #include <D3DCompiler.h>
 
-int ps_r4_vrs = 1;
+int ps_r4_vrs = 0;
 int ps_r4_vrs_debug = 0;
 float ps_r4_vrs_threshold = 0.03f;
 

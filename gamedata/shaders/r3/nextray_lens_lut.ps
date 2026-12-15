@@ -1,0 +1,16 @@
+// neXt-Ray: the colour pass undone, as a table for nextray_lens_ungrade.ps: 32 slices (blue) of 32 x 32 (red, green), the
+// square roots of the colours both ways, for the dark ones. A LUT has no inverse to calculate, so each colour is
+// searched for: scaled until the colour pass gives the one wanted
+#include "nextray_lens_grade.h"
+
+float4 main(v2p_lens I) : SV_Target
+{
+	const int2 pos = int2(I.hpos.xy);
+	float3 graded = float3(pos.x % 32, pos.y, pos.x / 32) / 31.0;
+	graded *= graded;
+	float3 img = graded;
+	[loop]
+	for (int i = 0; i < 16; ++i)
+		img = clamp(img * pow((graded + 0.004) / (max(nextray_grade(img), 0) + 0.004), 0.6), 0.0005, 1);
+	return float4(sqrt(img), 1);
+}

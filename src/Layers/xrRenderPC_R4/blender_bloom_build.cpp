@@ -185,6 +185,39 @@ void CBlender_postprocess_upscaled::Compile(CBlender_Compile& C)
 	}
 }
 
+CBlender_lens_grade::CBlender_lens_grade() { description.CLS = 0; }
+
+CBlender_lens_grade::~CBlender_lens_grade()
+{
+}
+
+void CBlender_lens_grade::Compile(CBlender_Compile& C)
+{
+	IBlender::Compile(C);
+
+	if (C.iElement > 2)
+		return;
+	static LPCSTR const ps[] = { "nextray_lens_ungrade", "nextray_lens_grade", "nextray_lens_lut" };
+	C.r_Pass("stub_screen_space", ps[C.iElement], FALSE, FALSE, FALSE);
+	if (C.iElement == 1)
+	{
+		C.r_dx10Texture("s_lens", r4_RT_upscale_overlay);
+		C.r_dx10Texture("s_ungraded", r4_RT_upscale_lens_src);
+	}
+	else if (C.iElement == 0)
+	{
+		C.r_dx10Texture("s_graded", r4_RT_upscale_output);
+		C.r_dx10Texture("s_lens_lut", r4_RT_upscale_lens_lut);
+	}
+	C.r_dx10Texture("s_lut_atlas", "shaders\\lut_atlas");
+
+	C.r_dx10Sampler("smp_base");
+	C.r_dx10Sampler("smp_nofilter");
+	C.r_dx10Sampler("smp_rtlinear");
+	C.r_dx10Sampler("smp_linear");
+	C.r_End();
+}
+
 CBlender_ssfx_bloom_build::CBlender_ssfx_bloom_build() { description.CLS = 0; }
 
 CBlender_ssfx_bloom_build::~CBlender_ssfx_bloom_build()
