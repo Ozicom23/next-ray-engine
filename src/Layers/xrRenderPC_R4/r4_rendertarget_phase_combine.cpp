@@ -8,6 +8,7 @@
 #ifdef USE_DX12
 #include "r4_framegen.h"
 #endif
+void bus_readback_capture(u32 source, ID3DResource* res);
 
 #define STENCIL_CULL 0
 
@@ -17,6 +18,7 @@ void CRenderTarget::DoAsyncScreenshot()
 	//	TODO: fox that later
 	if (RImplementation.m_bMakeAsyncSS)
 	{
+		PIX_EVENT(async_screenshot);
 		HRESULT hr;
 
 		//	HACK: unbind RT. CopyResourcess needs src and targetr to be unbound.
@@ -75,12 +77,13 @@ static bool scope_lenses_draw_late()
 void CRenderTarget::phase_combine()
 {
 	PIX_EVENT_C(phase_combine, dx10_marker_combine);
-    PROF_EVENT("phase_combine");
 	
 	bool ssfx_PrevPos_Requiered = false;
 
 	//	TODO: DX10: Remove half poxel offset
 	bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
+	bus_readback_capture(ShaderBus::readback_light, rt_Accumulator->pSurface);
+	phase_bus(ShaderBus::stage_lighting);
 
 	u32 Offset = 0;
 	Fvector2 p0, p1;
@@ -144,9 +147,12 @@ void CRenderTarget::phase_combine()
 		if (!Device.m_SecondViewport.IsSVPFrame())
 		{
 			// Clear RT
-			FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-			HW.pContext->ClearRenderTargetView(rt_ssfx_temp->pRT, ColorRGBA);
-			HW.pContext->ClearRenderTargetView(rt_ssfx_temp2->pRT, ColorRGBA);
+			{
+				PIX_EVENT(combine_clear_ssfx);
+				FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+				HW.pContext->ClearRenderTargetView(rt_ssfx_temp->pRT, ColorRGBA);
+				HW.pContext->ClearRenderTargetView(rt_ssfx_temp2->pRT, ColorRGBA);
+			}
 
 			if (RImplementation.o.ssfx_ao && ps_ssfx_ao.y > 0)
 			{
@@ -156,6 +162,7 @@ void CRenderTarget::phase_combine()
 
 			if (RImplementation.o.ssfx_il && ps_ssfx_il.y > 0)
 			{
+				PIX_EVENT(phase_ssfx_il);
 				ssfx_PrevPos_Requiered = true;
 				{ PIX_EVENT(phase_ssfx_il); phase_ssfx_il(); } // [SSFX] - New IL Phase
 			}
@@ -166,12 +173,14 @@ void CRenderTarget::phase_combine()
 	// low/hi RTs
 	if (!RImplementation.o.dx10_msaa)
 	{
+		PIX_EVENT(combine_clear_generic);
 		HW.pContext->ClearRenderTargetView(rt_Generic_0->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1->pRT, ColorRGBA);
 		u_setrt(rt_Generic_0, rt_Generic_1, rt_Heat, HW.pBaseZB);	//--DSR-- HeatVision
 	}
 	else
 	{
+		PIX_EVENT(combine_clear_generic_msaa);
 		HW.pContext->ClearRenderTargetView(rt_Generic_0_r->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_Generic_1_r->pRT, ColorRGBA);
 		u_setrt(rt_Generic_0_r, rt_Generic_1_r, rt_Heat, RImplementation.Target->rt_MSAADepth->pZRT);	//--DSR-- HeatVision
@@ -185,6 +194,7 @@ void CRenderTarget::phase_combine()
 	// draw skybox
 	if (1)
 	{
+		PIX_EVENT(combine_sky);
 		//	Moved to shader!
 		//RCache.set_ColorWriteEnable					();
 		//	Moved to shader!
@@ -364,10 +374,13 @@ void CRenderTarget::phase_combine()
 	}
 
 	//Copy previous rt
-	if (!RImplementation.o.dx10_msaa)
-		HW.pContext->CopyResource(rt_Generic_temp->pTexture->surface_get(), rt_Generic_0->pTexture->surface_get());
-	else
-		HW.pContext->CopyResource(rt_Generic_temp->pTexture->surface_get(), rt_Generic_0_r->pTexture->surface_get());
+	{
+		PIX_EVENT(copy_generic_temp);
+		if (!RImplementation.o.dx10_msaa)
+			HW.pContext->CopyResource(rt_Generic_temp->pTexture->surface_get(), rt_Generic_0->pTexture->surface_get());
+		else
+			HW.pContext->CopyResource(rt_Generic_temp->pTexture->surface_get(), rt_Generic_0_r->pTexture->surface_get());
+	}
 
 	if (RImplementation.o.ssfx_ssr && !Device.m_SecondViewport.IsSVPFrame())
 	{
@@ -381,6 +394,7 @@ void CRenderTarget::phase_combine()
 	// full-screen passes (blur, waves) in that case
 	if (RImplementation.o.ssfx_water && !Device.m_SecondViewport.IsSVPFrame() && !RImplementation.GMBase.RGraph.mapWater.empty())
 	{
+		PIX_EVENT(phase_ssfx_water);
 		FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		HW.pContext->ClearRenderTargetView(rt_ssfx_temp->pRT, ColorRGBA);
 		HW.pContext->ClearRenderTargetView(rt_ssfx_temp2->pRT, ColorRGBA);
@@ -419,9 +433,12 @@ void CRenderTarget::phase_combine()
 		u_setrt(rt_Generic_0_r, 0, 0, rt_MSAADepth->pZRT);
 
 	// Final water rendering ( All the code above can be omitted if the Water module isn't installed )
-	RCache.set_xform_world(Fidentity);
-	RImplementation.GMBase.r_dsgraph_render_water();
-	
+	{
+		PIX_EVENT(render_water);
+		RCache.set_xform_world(Fidentity);
+		RImplementation.GMBase.r_dsgraph_render_water();
+	}
+
 	{
 		if (RImplementation.o.ssfx_rain)
 		{
@@ -433,6 +450,7 @@ void CRenderTarget::phase_combine()
 				u_setrt(rt_Generic_0_r, 0, rt_ssfx_motion_vectors, rt_MSAADepth->pZRT);
 		}
 
+		PIX_EVENT(render_last);
 		{ PIX_EVENT(RAIN_THUNDERBOLTS); g_pGamePersistent->Environment().RenderLast(); } // rain/thunder-bolts
 	}
 
@@ -442,6 +460,7 @@ void CRenderTarget::phase_combine()
 	// Update rt_Generic_temp ( rain and water )
 	if (RImplementation.o.ssfx_glass)
 	{
+		PIX_EVENT(copy_glass);
 		if (!RImplementation.o.dx10_msaa)
 			HW.pContext->CopyResource(rt_Generic_temp->pTexture->surface_get(), rt_Generic_0->pTexture->surface_get());
 		else
@@ -486,6 +505,7 @@ void CRenderTarget::phase_combine()
 
 	if (RImplementation.o.dx10_msaa)
 	{
+		PIX_EVENT(resolve_msaa);
 		// we need to resolve rt_Generic_1 into rt_Generic_1_r
 		HW.pContext->ResolveSubresource(rt_Generic_1->pTexture->surface_get(), 0,
 		                                rt_Generic_1_r->pTexture->surface_get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM);
@@ -493,6 +513,9 @@ void CRenderTarget::phase_combine()
 		                                rt_Generic_0_r->pTexture->surface_get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM);
 	}
 
+	phase_bus(ShaderBus::stage_scene);
+
+	bus_readback_capture(ShaderBus::readback_scene, rt_Generic_0->pSurface);
 	// for msaa we need a resolved color buffer - Holger
 	phase_bloom(); // HDR RT invalidated here
 
@@ -575,6 +598,7 @@ void CRenderTarget::phase_combine()
 			!RImplementation.GMBase.RGraph.mapScopeHUDSorted.empty();
 	if (scope_3D_fake_enabled && !m_lens_after_upscale)
 	{
+		PIX_EVENT(phase_3DSSReticle);
 		phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
 	}
 
@@ -632,11 +656,11 @@ void CRenderTarget::phase_combine()
     //SMAA, the upscaler does its own anti-aliasing (3D scope frames are not upscaled, keep SMAA there)
 	if (ps_smaa_quality && !(m_upscale_in_scene && !Device.m_SecondViewport.IsSVPFrame()))
 	{
-        //PIX_EVENT(SMAA);
+        PIX_EVENT(SMAA);
         { PIX_EVENT(phase_smaa); phase_smaa(); }
         RCache.set_Stencil(FALSE);
-    }    
-	
+    }
+
 	if (RImplementation.o.ssfx_taa && ps_ssfx_taa.x > 0 && !m_upscale_in_scene)
 	{
 		{ PIX_EVENT(phase_ssfx_taa); phase_ssfx_taa(); }
@@ -645,7 +669,10 @@ void CRenderTarget::phase_combine()
 	post_chain_end();
 
 	if (ssfx_PrevPos_Requiered)
+	{
+		PIX_EVENT(copy_prev_pos);
 		HW.pContext->CopyResource(rt_ssfx_prevPos->pTexture->surface_get(), rt_Position->pTexture->surface_get());
+	}
 
 	// PP enabled ?
 	//	Render to RT texture to be able to copy RT even in windowed mode.
@@ -789,10 +816,12 @@ void CRenderTarget::phase_combine()
 	if (RImplementation.o.dx11_hdr10) {
 		// TODO: we should be able to avoid a copy if both are enabled
 		if (ps_r4_hdr10_bloom_on) {
+			PIX_EVENT(phase_hdr10_bloom);
 			HW.pContext->CopyResource(rt_Generic_0->pTexture->surface_get(), rt_Color->pTexture->surface_get());
 			{ PIX_EVENT(phase_hdr10_bloom); phase_hdr10_bloom(); } // samples from rt_Generic_0, writes to rt_Color
 		}
 		if (ps_r4_hdr10_flare_on) {
+			PIX_EVENT(phase_hdr10_lens_flare);
 			HW.pContext->CopyResource(rt_Generic_0->pTexture->surface_get(), rt_Color->pTexture->surface_get());
 			{ PIX_EVENT(phase_hdr10_lens_flare); phase_hdr10_lens_flare(); } // samples from rt_Generic_0, writes to rt_Color
 		}
@@ -801,7 +830,12 @@ void CRenderTarget::phase_combine()
 	//	if FP16-BLEND !not! supported - draw flares here, overwise they are already in the bloom target
 	/* if (!RImplementation.o.fp16_blend)*/
 	if (ps_r2_anomaly_flags.test(R2_AN_FLAG_FLARES) && ps_r2_heatvision == 0) //--DSR-- HeatVision
+	{
+		PIX_EVENT(render_flares);
 		g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+	}
+
+	phase_bus(ShaderBus::stage_post);
 
 #ifdef USE_DX12
 	// Variable rate shading: the next frame's shading rates from this frame (r4_vrs)
@@ -967,6 +1001,7 @@ void CRenderTarget::phase_combine()
 	dbg_lines.clear		();
 	dbg_planes.clear	();
 #endif
+	bus_readback_capture(ShaderBus::readback_backbuffer, nullptr);
 }
 
 void CRenderTarget::phase_wallmarks()

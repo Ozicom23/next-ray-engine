@@ -49,7 +49,7 @@ void CKinematics::CalculateBones_RunCallback()
 
 void CKinematics::CalculateBones(BOOL bForceExact)
 {
-	PROF_EVENT("CKinematics::CalculateBones");
+	PROF_EVENT("CKinematics::CalculateBones", PROF_CAT(Animation));
 	const bool hold_callback = s_hold_update_callback;
 	s_hold_update_callback = false;
 	// early out.

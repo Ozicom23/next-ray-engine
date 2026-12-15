@@ -24,6 +24,8 @@ private:
 		mutable u32 m_current;
 		u64 m_deadline; // QPC: no object starts after it (one always does), 0 none
 		mutable bool m_out_of_time;
+		float m_time_limit;
+		CTimer m_timer;
 
 		IC CUpdatePredicate(const u32& count, u64 deadline = 0)
 		{
@@ -31,6 +33,17 @@ private:
 			m_current = 0;
 			m_deadline = deadline;
 			m_out_of_time = false;
+			m_time_limit = 0.f;
+		}
+
+		IC CUpdatePredicate(const u32& count, const float& time_limit)
+		{
+			m_count = count;
+			m_current = 0;
+			m_deadline = 0;
+			m_out_of_time = false;
+			m_time_limit = time_limit;
+			m_timer.Start();
 		}
 
 		IC bool operator()(_iterator& i, u64 cycle_count, bool) const
@@ -47,6 +60,9 @@ private:
 				return (false);
 			}
 
+			if (m_current && (m_time_limit > 0.f) && (m_timer.GetElapsed_sec() >= m_time_limit))
+				return (false);
+
 			++m_current;
 			(*i).second->m_schedule_counter = cycle_count;
 
@@ -55,7 +71,7 @@ private:
 
 		IC void operator()(_iterator& i, u64 cycle_count) const
 		{
-			START_PROFILE("ALife/scheduled/update")
+			START_PROFILE("ALife/scheduled/update", PROF_CAT(AI))
 				const u64 t0 = CPU::QPC();
 				CSE_Abstract* e = (*i).second->base();
 				lua_sampler::object(lua_sampler::alife, e ? e->name() : nullptr);
@@ -74,6 +90,7 @@ protected:
 
 protected:
 	u32 m_objects_per_update;
+	float m_time_limit;
 
 public:
 	IC CALifeScheduleRegistry();
@@ -87,6 +104,8 @@ public:
 	IC CSE_ALifeSchedulable* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;
 	IC const u32& objects_per_update() const;
 	IC void objects_per_update(const u32& objects_per_update);
+	IC const float& time_limit() const;
+	IC void time_limit(const float& time_limit);
 };
 
 #include "alife_schedule_registry_inline.h"

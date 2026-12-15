@@ -11,6 +11,8 @@
 #include "../xrRender/QueryHelper.h"
 
 #include	"../xrRender/dxRenderDeviceRender.h"
+#include "../xrRenderDX10/dx10GpuTimeline.h"
+
 namespace
 {
 bool ui_3d_icon_atlas_active = false;
@@ -18,6 +20,9 @@ Fmatrix ui_3d_icon_project_saved;
 Fmatrix ui_3d_icon_full_transform_saved;
 }
 
+#if XRCORE_PROFILER == PROFILER_OPTICK
+extern CRender::_stats g_prof_stats_tagged;
+#endif
 
 void CRender::render_menu()
 {
@@ -98,6 +103,16 @@ void CRender::Render()
 	RCache.constants_epoch++; // per-frame constant handlers run once per render (R_constant_setup::per_frame)
 	PIX_EVENT_C(CRender_Render, dx10_marker_frame);
 	dx10_annotate_frame();
+	CDSGraphManager::bus_live_bits = ShaderBus::mask_live_bits(&CDSGraphManager::bus_layer_bits, &CDSGraphManager::bus_hidden_bits, &CDSGraphManager::bus_forward_bits);
+	// tagged world items keep their queue 0 packets for the mask pass after the scene
+	GMBase.bus_mask_on = CDSGraphManager::bus_live_bits && Target->rt_bus_mask && !Device.m_SecondViewport.IsSVPFrame();
+	if (!GMBase.bus_mask_on || !Target->rt_bus_mask_layer)
+		CDSGraphManager::bus_layer_bits = 0;
+	if (!GMBase.bus_mask_on || !Target->rt_bus_cover_mask)
+	{
+		CDSGraphManager::bus_hidden_bits = 0;
+		CDSGraphManager::bus_forward_bits = 0;
+	}
 
 	rmNormal();
 
@@ -140,6 +155,8 @@ void CRender::Render()
 		dxRenderDeviceRender::Instance().Resources->EvictStalledTextures();
 
 	//.	VERIFY					(g_pGameLevel && g_pGameLevel->pHUD);
+
+	Target->phase_bus(ShaderBus::stage_frame);
 
 	// Configure
 	RImplementation.o.distortion = FALSE; // disable distorion
@@ -226,7 +243,9 @@ void CRender::Render()
 		// level, SPLIT
 		Target->phase_scene_begin();
 		{ PIX_EVENT(STATIC_GEOMETRY); GMBase.r_dsgraph_render_static(0); }
-		{ PIX_EVENT(DYNAMIC_OBJECTS); GMBase.r_dsgraph_render_dynamic(0); }
+		if (GMBase.bus_mask_runs())
+			GMBase.r_dsgraph_bus_keep_xforms();
+		{ PIX_EVENT(DYNAMIC_OBJECTS); GMBase.r_dsgraph_render_dynamic(0, !GMBase.bus_mask_runs()); }
 		Target->disable_aniso();
 		// Scene depth without HUD, for the occlusion culling of a later frame
 		if (hiz_frame)
@@ -236,12 +255,11 @@ void CRender::Render()
 	//  Redotix99: for 3D Shader Based Scopes 	
 	if (scope_3D_fake_enabled)
 	{
+		PIX_EVENT(DEFER_SCOPE_ZB_COPY);
 		ID3DResource* zbuffer_res;
 		HW.pBaseZB->GetResource(&zbuffer_res);
 		HW.pContext->CopyResource(RImplementation.Target->rt_tempzb->pSurface, zbuffer_res);
-#ifdef USE_DX12
-		_RELEASE(zbuffer_res);
-#endif
+		zbuffer_res->Release();
 	}
 
 	if (RImplementation.o.dx10_msaa)
@@ -266,6 +284,7 @@ void CRender::Render()
 		{ PIX_EVENT(LODS); GMBase.r_dsgraph_render_lods(true,true); }
 		if (Details) { PIX_EVENT(GRASS); Details->Render(); }
 		Target->phase_scene_end();
+		if (GMBase.bus_mask_runs()) GMBase.r_dsgraph_render_bus_mask();
 	}
 
 	// Wall marks
@@ -290,6 +309,8 @@ void CRender::Render()
 		PIX_EVENT(DEFER_RAIN);
 		render_rain();
 	}
+
+	Target->phase_bus(ShaderBus::stage_gbuffer);
 
 	{
 		// Save previus and current matrices
@@ -377,6 +398,7 @@ void CRender::Render()
 
 	if (RImplementation.o.ssfx_bloom)
 	{
+		PIX_EVENT(DEFER_EMISSIVE_BLOOM);
 		// Render Emissive on `rt_ssfx_bloom_emissive`
 		PIX_EVENT(SSFX_BLOOM_EMISSIVE);
 		FLOAT ColorRGBA[4] = { 0,0,0,0 };
@@ -404,7 +426,10 @@ void CRender::Render()
 	{
 		PIX_EVENT(SSFX_VOLUMETRIC_BLUR);
 		if (RImplementation.o.ssfx_volumetric)
+		{
+			PIX_EVENT(phase_ssfx_volumetric_blur);
 			Target->phase_ssfx_volumetric_blur();
+		}
 	}
 
 	phase = PHASE_NORMAL;
@@ -418,6 +443,14 @@ void CRender::Render()
 	if (Details)
 		Details->details_clear();
 
+#if XRCORE_PROFILER == PROFILER_OPTICK
+	// Counts since the last tag, the stats screen zeroes these counters
+	PROF_TAG("lights visible", stats.l_visible - g_prof_stats_tagged.l_visible);
+	PROF_TAG("lights shadowed", stats.ls_shadowed_rendered - g_prof_stats_tagged.ls_shadowed_rendered);
+	PROF_TAG("occlusion queries", stats.o_queries - g_prof_stats_tagged.o_queries);
+	PROF_TAG("occlusion culled", stats.o_culled - g_prof_stats_tagged.o_culled);
+	g_prof_stats_tagged = stats;
+#endif
 }
 #include "../xrRender/CHudInitializer.h"
 
@@ -510,15 +543,17 @@ void CRender::render_forward()
 		//	Igor: we don't want to render old lods on next frame.
 		GMBase.r_dsgraph_render_static(1); // normal level, secondary priority
 		CParticlesAsync::Wait();
+		if (GMBase.bus_mask_runs()) GMBase.r_dsgraph_bus_keep_forward();
 		GMBase.r_dsgraph_render_dynamic(1);
 		GMBase.fade_render(); // faded-portals
 		GMBase.r_dsgraph_render_sorted(false); // strict-sorted geoms
-		g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
+		if (GMBase.bus_mask_runs()) GMBase.r_dsgraph_render_bus_forward();
+		//g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
 
 		// Item and camera attachment UI draws before the sorted HUD so nearer glass and the post chain cover it
 		if (g_hud)
 		{
-			PROF_EVENT("render_hud");
+			PROF_EVENT("render_hud", PROF_CAT(Rendering));
 			if (g_hud->RenderActiveItemUIQuery())
 				GMBase.r_dsgraph_render_hud_ui();
 			if (g_hud->RenderCamAttachedUIQuery())
@@ -544,6 +579,7 @@ void CRender::render_Reticle()
 
 void CRender::RenderToTarget(RRT target)
 {
+	PIX_EVENT(render_to_target);
 	ref_rt* RT = nullptr;
 
 	switch (target)
@@ -568,4 +604,15 @@ void CRender::RenderToTarget(RRT target)
 #endif
 	HW.pContext->CopyResource((*RT)->pSurface, pBuffer);
 	pBuffer->Release();
+}
+
+u32 CRender::ScopeBegin(LPCWSTR name)
+{
+	return ps_r__gpu_timeline ? gpu_timeline::scope_begin(name) : gpu_timeline::no_scope;
+}
+
+void CRender::ScopeEnd(u32 scope)
+{
+	if (scope != gpu_timeline::no_scope)
+		gpu_timeline::scope_end(scope);
 }

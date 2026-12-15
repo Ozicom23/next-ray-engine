@@ -22,9 +22,14 @@ struct ITEM_DATA
 	int index;
 	int pos_in_file;
 	CUIXml* _xml;
+	//item node in _xml, same as NavigateToNode(tag_name, pos_in_file) from the root
+	XML_NODE* _node;
+	//loaded shared data of the item, NULL until the owner class caches it
+	mutable void* _shared_data = NULL;
 };
 
 typedef xr_vector<ITEM_DATA> T_VECTOR;
+typedef xr_unordered_map<shared_str, int> T_ID_MAP;
 
 void _destroy_item_data_vector_cont(T_VECTOR* vec);
 
@@ -38,6 +43,8 @@ public:
 
 private:
 	static T_VECTOR* m_pItemDataVector;
+	//id -> position in m_pItemDataVector, built together with it in InitInternal
+	static T_ID_MAP* m_pItemIdMap;
 
 protected:
 	//имена xml файлов (разделенных запятой) из которых 
@@ -75,6 +82,8 @@ public:
 
 TEMPLATE_SPECIALIZATION
 typename T_VECTOR* CSXML_IdToIndex::m_pItemDataVector = NULL;
+TEMPLATE_SPECIALIZATION
+typename T_ID_MAP* CSXML_IdToIndex::m_pItemIdMap = NULL;
 
 TEMPLATE_SPECIALIZATION
 LPCSTR CSXML_IdToIndex::file_str = NULL;
@@ -98,15 +107,9 @@ TEMPLATE_SPECIALIZATION
 const typename ITEM_DATA* CSXML_IdToIndex::GetById(const shared_str& str_id, bool no_assert)
 {
 	T_INIT::InitXmlIdToIndex();
-	T_VECTOR::iterator it = m_pItemDataVector->begin();
+	T_ID_MAP::const_iterator it = m_pItemIdMap->find(str_id);
 
-	for (; m_pItemDataVector->end() != it; ++it)
-	{
-		if ((*it).id == str_id)
-			break;
-	}
-
-	if (m_pItemDataVector->end() == it)
+	if (m_pItemIdMap->end() == it)
 	{
 		int i = 0;
         Msg("item with id [%s] not found in files:", str_id.c_str());
@@ -117,7 +120,7 @@ const typename ITEM_DATA* CSXML_IdToIndex::GetById(const shared_str& str_id, boo
 		return NULL;
 	}
 
-	return &(*it);
+	return &(*m_pItemDataVector)[it->second];
 }
 
 TEMPLATE_SPECIALIZATION
@@ -138,6 +141,7 @@ void CSXML_IdToIndex::DeleteIdToIndexData()
 	_destroy_item_data_vector_cont(m_pItemDataVector);
 
 	xr_delete(m_pItemDataVector);
+	xr_delete(m_pItemIdMap);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -147,6 +151,7 @@ typename void CSXML_IdToIndex::InitInternal()
 	T_INIT::InitXmlIdToIndex();
 
 	m_pItemDataVector = xr_new<T_VECTOR>();
+	m_pItemIdMap = xr_new<T_ID_MAP>();
 
 	VERIFY(file_str);
 	VERIFY(tag_name);
@@ -154,10 +159,6 @@ typename void CSXML_IdToIndex::InitInternal()
 	string_path xml_file;
 	int count = _GetItemCount(file_str);
 	int index = 0;
-	// The ids so far by their shared string (one per text): the duplicate check compared each new id with every one
-	// before it, making a shared string of both for every compare (seconds at the start with GAMMA's thousands of
-	// characters and dialogs)
-	std::unordered_set<const void*> known_ids;
 	// A plain tag name: the items are walked from one to the next instead of from the first one for every index
 	const bool walk = !strchr(tag_name, ':');
 	for (int it = 0; it < count; ++it)
@@ -173,17 +174,17 @@ typename void CSXML_IdToIndex::InitInternal()
 		//общий список
 		int items_num = uiXml->GetNodesNum(uiXml->GetRoot(), tag_name);
 
-		XML_NODE* item_node = nullptr;
+		//walk the item nodes once instead of searching node i from the first child every time
+		XML_NODE* item_node = NULL;
 		for (int i = 0; i < items_num; ++i)
 		{
 			LPCSTR item_name;
 			if (walk)
 			{
-				// NavigateToNode(root, tag_name, i): the first child named tag_name, then the next one i times
 				item_node = i == 0 ? uiXml->GetRoot()->FirstChild(tag_name) : (item_node ? item_node->NextSibling(tag_name) : nullptr);
 				item_name = uiXml->ReadAttrib(item_node, "id", NULL);
 			}
-			else
+			else // a tag name with ":" (NavigateToNode splits it)
 				item_name = uiXml->ReadAttrib(uiXml->GetRoot(), tag_name, i, "id", NULL);
 
 			string256 buf;
@@ -192,16 +193,18 @@ typename void CSXML_IdToIndex::InitInternal()
 
 
 			//проверетить ID на уникальность
-			const shared_str item_id(item_name);
-			const bool unique_id = known_ids.insert(item_id._get()).second;
-			R_ASSERT3(unique_id, "duplicate item id", item_name);
+			shared_str item_id = item_name;
+			R_ASSERT3(m_pItemIdMap->end() == m_pItemIdMap->find(item_id), "duplicate item id", item_name);
+
+			m_pItemIdMap->emplace(item_id, (int)m_pItemDataVector->size());
 
 			ITEM_DATA data;
-			data.id = item_name;
+			data.id = item_id;
 			data.index = index;
 			data.pos_in_file = i;
 			//.				data.file_name		= xml_file;
 			data._xml = uiXml;
+			data._node = item_node;
 			m_pItemDataVector->push_back(data);
 
 			index++;

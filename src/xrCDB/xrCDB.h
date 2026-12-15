@@ -21,6 +21,8 @@
 #define ALIGN(a)
 #endif
 
+#include "../xrCore/profiler.h"
+
 // forward declarations
 class CFrustum;
 
@@ -96,7 +98,7 @@ namespace CDB
 			{
 				Log ("! WARNING: syncronized CDB::query");
 #ifdef PROF_EVENT // not in every project that includes this
-				PROF_EVENT("CDB: wait for the collision model");
+				PROF_EVENT("CDB::MODEL::syncronize", PROF_CAT(Wait));
 #endif
 				async_cform_load.wait();
 			}

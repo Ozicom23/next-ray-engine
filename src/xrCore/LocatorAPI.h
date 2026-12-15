@@ -75,7 +75,7 @@ private:
 	// and sounds of a level loading in the background) while the main thread rescans folders (mods list files during
 	// a level load: the scripts folder, configs), which erases and inserts entries: a lookup crashed meanwhile
 	// (CRender::texture_load). Never nested: check_pathes() (a rescan) runs before a lookup takes it
-	xrSRWLock m_files_lock;
+	mutable xrSRWLock m_files_lock;
 	// Files added to the index (registered or renamed into it): lets callers cache that a file doesn't exist
 	u32 m_files_added = 0;
 	BOOL bNoRecurse;
@@ -109,7 +109,7 @@ public:
 	Flags32 m_Flags;
 	u32 files_added() const { return m_files_added; }
 	u32 dwAllocGranularity;
-	u32 dwOpenCounter;
+	xr_atomic_u32 dwOpenCounter;
 
 private:
 	void check_cached_files(LPSTR fname, const u32& fname_size, const file& desc, LPCSTR& source_name);

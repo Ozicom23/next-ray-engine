@@ -173,7 +173,7 @@ Shader* CResourceManager::_cpp_Create(IBlender* B, LPCSTR s_shader, LPCSTR s_tex
                                       LPCSTR s_matrices)
 {
 	PROF_EVENT("_cpp_Create");
-	xrCriticalSectionGuard guard(creationGuard);
+	xrCriticalSectionGuard guard(compileGuard);
 
 	CBlender_Compile C;
 	Shader S;
@@ -270,11 +270,7 @@ Shader* CResourceManager::_cpp_Create(IBlender* B, LPCSTR s_shader, LPCSTR s_tex
 			S.E[0]->passes[0]->ps->hud_disabled = TRUE;
 	}
 
-	// Search equal in shaders array
-	for (u32 it = 0; it < v_shaders.size(); it++)
-		if (S.equal(v_shaders[it])) return v_shaders[it];
-
-	// Create _new_ entry
+	// Search equal in shaders array, or create _new_ entry (under creationGuard)
 	Shader* ResultShader = _CreateShader(&S);
 	return ResultShader;
 }
@@ -385,6 +381,7 @@ void CResourceManager::Delete(const Shader* S)
 
 void CResourceManager::DeferredUpload()
 {
+	PROF_EVENT("CResourceManager::DeferredUpload", PROF_CAT(Streaming));
 	if (!RDEVICE.b_is_Ready) return;
 
 	Msg("CResourceManager::DeferredUpload -> START, size = %d", m_textures.size());

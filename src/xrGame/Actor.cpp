@@ -91,6 +91,7 @@
 #include "xrEngine\x_ray.h"
 #include "ui/UIHudStatesWnd.h"
 #include "script_attachment_manager.h"
+#include "../xrEngine/shader_bus.h"
 
 #ifdef STATIONARYMGUN_NEW
 #include "WeaponStatMgun.h"
@@ -1133,7 +1134,7 @@ float CActor::currentFOV()
 
 void CActor::UpdateCL()
 {
-	PROF_EVENT("CActor UpdateCL");
+	PROF_EVENT("CActor UpdateCL", PROF_CAT(GameLogic));
 	if (g_Alive() && Level().CurrentViewEntity() == this)
 	{
 		if (CurrentGameUI() && (!CurrentGameUI()->TopInputReceiver() || (CurrentGameUI()->TopInputReceiver() && !CurrentGameUI()->TopInputReceiver()->StopAnyMove())) && !m_holder)
@@ -1774,7 +1775,7 @@ void CActor::set_state_box(u32 mstate)
 
 void CActor::shedule_Update(u32 DT)
 {
-	PROF_EVENT("CActor shedule_Update");
+	PROF_EVENT("CActor shedule_Update", PROF_CAT(GameLogic));
 	lua_sampler::scoped_update sampled(lua_sampler::actor, "actor");
 	setSVU(OnServer());
 	//.	UpdateInventoryOwner			(DT);
@@ -2194,6 +2195,7 @@ void CActor::RenderCamAttached(IDSGraphManager* DM)
 			DM->set_HUD(TRUE);
 			DM->set_CamAttached(TRUE);
 			DM->set_Object(this);
+			DM->set_BusTag(ShaderBus::hud_cam);
 
 			for (auto& pair : m_script_attachments)
 			{
@@ -2694,21 +2696,15 @@ void CActor::OnItemBelt(CInventoryItem* inventory_item, const SInvItemPlace& pre
 
 void CActor::UpdateArtefactsOnBeltAndOutfit()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(GameLogic));
 	static float update_time = 0;
 
-	float f_update_time = 0;
-
+	update_time += conditions().fdelta_time();
 	if (update_time < ARTEFACTS_UPDATE_TIME)
-	{
-		update_time += conditions().fdelta_time();
 		return;
-	}
-	else
-	{
-		f_update_time = update_time;
-		update_time = 0.0f;
-	}
+
+	const float f_update_time = update_time;
+	update_time = 0.0f;
 
 	for (TIItemContainer::iterator it = inventory().m_belt.begin();
 	     inventory().m_belt.end() != it; ++it)

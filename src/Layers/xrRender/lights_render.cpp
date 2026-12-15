@@ -568,7 +568,7 @@ void CRender::render_lights(light_Package& LP)
 						RCache.set_xform_project(L->X.S.project);
 						L->GMLight.r_dsgraph_render_static(0, false);
 						L->GMLight.r_dsgraph_render_dynamic(0, true);
-						if (Details && Details->dtFS && check_grass_shadow(L, ViewBase) && L->flags.bShadow && !decorative_light)
+						if (Details && Details->dtSlots && check_grass_shadow(L, ViewBase) && L->flags.bShadow && !decorative_light)
 						{
 							Details->fade_distance = -1; // Use light position to calc "fade"
 							Details->light_position.set(L->position);
@@ -596,7 +596,10 @@ void CRender::render_lights(light_Package& LP)
 			//		if (was_spot_shadowed)		->	accum spot shadowed
 			if (!L_spot_s.empty())
 			{
-				PROF_EVENT("ACCUM_SPOT");
+				PROF_EVENT("ACCUM_SPOT", PROF_CAT(Rendering));
+#if defined(USE_DX10) || defined(USE_DX11)
+				PIX_EVENT(SPOT_LIGHTS_ACCUM_SH);
+#endif
 				stats.ls_shadowed_rendered += (u32)L_spot_s.size();
 				for (light* L : L_spot_s)
 				{
@@ -613,6 +616,9 @@ void CRender::render_lights(light_Package& LP)
 					render_indirect(L);
 					if (L->flags.bVolumetric && RImplementation.o.advancedpp && ps_r2_ls_flags.is(R2FLAG_VOLUMETRIC_LIGHTS))
 					{
+#if defined(USE_DX10) || defined(USE_DX11)
+						PIX_EVENT(ACCUM_VOLUMETRIC);
+#endif
 #ifdef USE_DX11
 						float w = float(Device.dwRenderWidth);
 						float h = float(Device.dwRenderHeight);
@@ -645,8 +651,9 @@ void CRender::render_lights(light_Package& LP)
 	{
 #if defined(USE_DX10) || defined(USE_DX11)
 		PIX_EVENT(UNSHADOWED_LIGHTS);
-#endif
+#else
         PROF_EVENT("UNSHADOWED_LIGHTS");
+#endif
 		{
 #if defined(USE_DX10) || defined(USE_DX11)
 			PIX_EVENT(POINT_LIGHTS_ACCUM_UNSH);

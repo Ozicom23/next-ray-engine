@@ -37,7 +37,7 @@ IC void CALifeObjectRegistry::remove(const ALife::_OBJECT_ID& id, bool no_assert
 
 IC CSE_ALifeDynamicObject* CALifeObjectRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const
 {
-	START_PROFILE("ALife/objects::object")
+	START_PROFILE("ALife/objects::object", PROF_CAT(AI))
 		CSE_ALifeDynamicObject* const found = m_by_id[id];
 
 		if (!found)

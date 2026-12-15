@@ -111,6 +111,7 @@ public:
 		std::swap(desc_cache, other.desc_cache);
 		std::swap(desc, other.desc);
 	}
+	void								view_set(ID3DBaseTexture* surf, ID3DShaderResourceView* view);
 #endif	//	USE_DX10
 
 private:
@@ -196,8 +197,7 @@ struct resptrcode_texture : public resptr_base<CTexture>
 {
 	void create(LPCSTR _name);
 	void destroy() { _set(NULL); }
-	// The bump map's name is set in Preload, before the texture loads (on a worker thread): no wait for the load, which
-	// made every shader built on a texture not loaded yet wait for its file (~3 s of a level load on macOS)
+	// No load wait: Preload() set m_bumpmap in _CreateTexture(), Load() only re-stores it if the description changed
 	shared_str bump_get() { return _get()->m_bumpmap; }
 	bool bump_exist() { return 0!=bump_get().size(); }
 };

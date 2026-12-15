@@ -182,7 +182,7 @@ void CRender::render_sun_cascades()
 
 void CRender::render_sun_cascade(u32 cascade_ind)
 {
-	PROF_EVENT("Render Cascade");
+	PROF_EVENT("Render Cascade", PROF_CAT(Rendering));
 	light* fuckingsun = (light*)Lights.sun_adapted._get();
 	sun::cascade& cascade = m_sun_cascades[cascade_ind];
 
@@ -193,7 +193,7 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 
 	if (s_sun_cascade_step != sun_cascade_render)
 	{
-		PROF_EVENT("Render Cascade: Prepass");
+		PROF_EVENT("Render Cascade: Prepass", PROF_CAT(Rendering));
 
 		// calculate view-frustum bounds in world space
 		Fmatrix ex_project, ex_full, ex_full_inverse;
@@ -412,7 +412,7 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 	}
 	else
     {
-        PROF_EVENT("Render Cascade: SMAP traverse");
+        PROF_EVENT("Render Cascade: SMAP traverse", PROF_CAT(Rendering));
         phase = PHASE_SMAP;
 #ifdef USE_DX11
         if (cascade.cache_mode != sun_cache::m_off)
@@ -442,7 +442,7 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 
     // Finalize & Cleanup
     {
-        PROF_EVENT("Render Cascade: SMAP Finalize");
+        PROF_EVENT("Render Cascade: SMAP Finalize", PROF_CAT(Rendering));
 #ifdef USE_DX11
         // GPU time per cascade's shadow map in the performance overlay (stat_gpu_passes)
         static const LPCWSTR smap_names[] = { L"SUN_SHADOWMAP_C0", L"SUN_SHADOWMAP_C1", L"SUN_SHADOWMAP_C2", L"SUN_SHADOWMAP_C3" };
@@ -517,6 +517,9 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 #endif
             if (bDeffered_Shadows || bForward_Shadows)
             {
+#if defined(USE_DX10) || defined(USE_DX11)
+                PIX_EVENT(SE_SUN_SMAP);
+#endif
                 Target->phase_smap_direct(fuckingsun, SE_SUN_FAR);
                 set_smap_viewport();
                 RCache.set_xform_world(Fidentity);
@@ -526,6 +529,9 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 
                 if (psDeviceFlags2.test(rsGrassShadow) && cascade_ind <= ps_ssfx_grass_shadows.x)
                 {
+#if defined(USE_DX10) || defined(USE_DX11)
+                    PIX_EVENT(SE_SUN_SMAP_GRASS);
+#endif
                     Details->fade_distance = dm_fade * dm_fade * ps_ssfx_grass_shadows.y;
                     Details->Render();
                 }
@@ -546,7 +552,7 @@ void CRender::render_sun_cascade(u32 cascade_ind)
     }	
 
 	// Accumulate
-	PROF_EVENT("Render Cascade: Accumulate");
+	PROF_EVENT("Render Cascade: Accumulate", PROF_CAT(Rendering));
 	Target->phase_accumulator();
 
 #if defined(USE_DX10) || defined(USE_DX11)

@@ -330,7 +330,7 @@ void execUserScript()
 
 void slowdownthread(void*)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(Debug));
 
 	// Sleep (30*1000);
 	for (;;)
@@ -404,7 +404,7 @@ void DiscordLog(discord::LogLevel level, std::string message)
 
 void updateDiscordPresence()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(Network));
 
 	if (!use_discord)
 		return;
@@ -1598,7 +1598,7 @@ void CApplication::OnEvent(EVENT E, u64 P1, u64 P2)
 	}
 	else if (E == eStart)
 	{
-		PROF_EVENT("CApplication::OnEvent: eStart");
+		PROF_EVENT("CApplication::OnEvent: eStart", PROF_CAT(Scene));
 		LPSTR op_server = LPSTR(P1);
 		LPSTR op_client = LPSTR(P2);
 		Level_Current = u32(-1);
@@ -1767,7 +1767,7 @@ void CApplication::destroy_loading_shaders()
 
 PROTECT_API void CApplication::LoadDraw()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(UI));
 
 	if (g_appLoaded) return;
 	// The level loads on a worker thread while the main one loads A-Life (alife_graph_registry.cpp); its load stages
@@ -1817,7 +1817,7 @@ void CApplication::LoadSwitch()
 // Sequential
 void CApplication::OnFrame()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(GameLogic));
 	stat_startup_frame();
 
 	Engine.Event.OnFrame();
@@ -1827,7 +1827,7 @@ void CApplication::OnFrame()
 
 void CApplication::Level_Append(LPCSTR folder)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	string_path N1, N2, N3, N4;
 	strconcat(sizeof(N1), N1, folder, "level");
@@ -1850,7 +1850,7 @@ void CApplication::Level_Append(LPCSTR folder)
 
 void CApplication::Level_Scan()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	//SECUROM_MARKER_PERFORMANCE_ON(8)
 
@@ -1875,7 +1875,7 @@ void CApplication::Level_Scan()
 
 void gen_logo_name(string_path& dest, LPCSTR level_name, int num)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	strconcat(sizeof(dest), dest, "intro\\intro_", level_name);
 
@@ -1930,7 +1930,7 @@ void CApplication::LoadScreenSetLevelLogo(LPCSTR level_name)
 
 void CApplication::Level_Set(u32 L)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	//SECUROM_MARKER_PERFORMANCE_ON(9)
 
@@ -1983,7 +1983,7 @@ void CApplication::Level_Set(u32 L)
 
 int CApplication::Level_ID(LPCSTR name, LPCSTR ver, bool bSet)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	int result = -1;
 
@@ -2035,7 +2035,7 @@ int CApplication::Level_ID(LPCSTR name, LPCSTR ver, bool bSet)
 
 CInifile* CApplication::GetArchiveHeader(LPCSTR name, LPCSTR ver)
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	CLocatorAPI::archives_it it = FS.m_archives.begin();
 	CLocatorAPI::archives_it it_e = FS.m_archives.end();
@@ -2056,7 +2056,7 @@ CInifile* CApplication::GetArchiveHeader(LPCSTR name, LPCSTR ver)
 
 void CApplication::LoadAllArchives()
 {
-	PROF_EVENT();
+	PROF_EVENT(PROF_CAT(IO));
 
 	if (FS.load_all_unloaded_archives())
 	{
