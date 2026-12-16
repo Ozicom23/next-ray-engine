@@ -1,8 +1,8 @@
 #include "stdafx.h"
 #include "r4_upscaler.h"
+#ifdef USE_DX12
 #include "r4_dlss.h"
 #include "r4_fsr3.h"
-#ifdef USE_DX12
 #include "r4_xess.h"
 #endif
 
@@ -31,15 +31,19 @@ void CUpscaler::GetRenderSizeAndMode(u32 out_w, u32 out_h, u32& quality, u32& re
 
 CUpscaler* GetUpscaler(u32 type)
 {
+#ifdef USE_DX12
 	switch (type)
 	{
 	case upscaler_dlss: return &g_DLSS;
 	case upscaler_fsr: return &g_FSR3;
-#ifdef USE_DX12
 	case upscaler_xess: return &g_XeSS;
-#endif
 	default: return nullptr;
 	}
+#else
+	// DX11: Screen Space Shaders 24's own upscalers (ssfx_upscaler, MCM > Screen Space Shaders > Upscalers)
+	(void)type;
+	return nullptr;
+#endif
 }
 
 static bool optiscaler_installed()

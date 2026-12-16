@@ -414,9 +414,9 @@ function on_xml_read()
 						basic_idx = i
 					end
 				end
-				-- DX12 with Screen Space Shaders 24: its MCM menu (Upscalers) drives our upscaler there, ours would be a
-				-- second switch for the same thing
-				local sss_menu = get_console():get_string("r__dx12_threaded") and getFS():exist("$game_scripts$", "ssfx_upscalers.script")
+				-- Screen Space Shaders 24's MCM menu (Upscalers) is the upscaler switch: on DX11 its own upscalers, on DX12 it
+				-- drives ours. DX11 has no upscaler of ours at all
+				local sss_menu = not get_console():get_string("r__dx12_threaded") or getFS():exist("$game_scripts$", "ssfx_upscalers.script")
 				local by_sss = {upscaler = true, upscaler_quality = true, dlss_preset = true, fsr_sharpness = true}
 				for _, row in ipairs(rows) do
 					if sss_menu and by_sss[row.id] then

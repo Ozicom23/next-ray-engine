@@ -3,10 +3,10 @@
 What neXt-Ray adds to Modded Exes, with the console commands and their defaults. Back to the [README](../README.md).
 
 ## Upscaling
-DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only), as Screen Space Shaders 24's upscaler: SSS 24 renders the scene at the
-lower resolution and draws the scopes, PDA and overlays after it. Needs Screen Space Shaders 24 (GAMMA since December
-2026). On DX12 it is set in SSS 24's own menu (MCM > Screen Space Shaders > Upscalers); on DX11 SSS 24's own upscaler
-is the one to use.
+DX12 only: DLSS 4, FSR 3.1 and XeSS as Screen Space Shaders 24's upscaler. SSS 24 renders the scene at the lower
+resolution and draws the scopes, PDA and overlays after it; it needs Screen Space Shaders 24 (GAMMA since December
+2026). Set it in SSS 24's own menu, MCM > Screen Space Shaders > Upscalers. On DX11 that menu runs SSS 24's own FSR and
+DLSS.
 
 | Command | Default | |
 |---|---|---|

@@ -389,12 +389,6 @@
     <ClInclude Include="..\xrRender\occRasterizer.h">
       <Filter>Visibility\HOM Occlusion</Filter>
     </ClInclude>
-    <ClInclude Include="r4_dlss.h">
-      <Filter>Core_Target</Filter>
-    </ClInclude>
-    <ClInclude Include="r4_fsr3.h">
-      <Filter>Core_Target</Filter>
-    </ClInclude>
     <ClInclude Include="r4_upscaler.h">
       <Filter>Core_Target</Filter>
     </ClInclude>
@@ -1124,12 +1118,6 @@
     <ClCompile Include="r4_rendertarget_phase_occq.cpp">
       <Filter>Core_Target</Filter>
     </ClCompile>
-    <ClCompile Include="r4_dlss.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="r4_fsr3.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
     <ClCompile Include="r4_upscaler.cpp">
       <Filter>Core_Target</Filter>
     </ClCompile>
@@ -1150,18 +1138,6 @@
     </ClCompile>
     <ClCompile Include="r4_sun_receivers.cpp">
       <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\components\fsr3upscaler\ffx_fsr3upscaler.cpp">
-      <Filter>Core_Target\FidelityFX</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_object_management.cpp">
-      <Filter>Core_Target\FidelityFX</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_assert.cpp">
-      <Filter>Core_Target\FidelityFX</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\shared\ffx_message.cpp">
-      <Filter>Core_Target\FidelityFX</Filter>
     </ClCompile>
     <ClCompile Include="r4_rendertarget_phase_PP.cpp">
       <Filter>Core_Target</Filter>
