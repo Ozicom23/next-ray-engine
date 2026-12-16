@@ -24,6 +24,8 @@
 
 namespace shader_progress { void compiled(); void stall_pipeline(float ms); } // r4_perf_overlay.cpp
 
+int g_dx12_submit_pass = 48, g_dx12_submit_draws = 256; // r__dx12_submit_pass, r__dx12_submit_draws
+
 namespace dx12
 {
 struct StageBinding
@@ -167,7 +169,7 @@ struct Context::Impl : public Context::NativeRecorder
 	// Work goes to the GPU during the frame, not all at Present: at a change of render targets after kSubmitPass draws,
 	// within a long pass every kSubmitDraws. With one submission per frame the GPU waited for the CPU to record the
 	// whole frame, CPU and GPU time added up (40 fps under vsync where D3D11 made 60, GPU clocks down while it idled)
-	static const UINT kSubmitPass = 48, kSubmitDraws = 256;
+	// r__dx12_submit_pass / r__dx12_submit_draws (0: never before Present)
 
 	// SRV tables of this frame by content (view ids, null slots by dimension): a draw with the textures of an earlier
 	// one sets that table again, without allocating and copying descriptors
@@ -279,7 +281,7 @@ struct Context::Impl : public Context::NativeRecorder
 
 	bool BeginDraw(const char* what, UINT count)
 	{
-		if (draws_since_submit >= kSubmitDraws)
+		if (g_dx12_submit_draws && draws_since_submit >= u32(g_dx12_submit_draws))
 			SubmitEarly();
 		const bool ok = PrepareDraw();
 		if (ok)
@@ -2282,7 +2284,7 @@ void Context::OMSetRenderTargets(UINT count, RenderTargetView* const* rtvs, Dept
 	memcpy(t.rtv, f.rtv, sizeof(t.rtv));
 	t.dsv = dsv;
 	f.Emit([t](Impl& c) {
-		if (c.draws_since_submit >= Impl::kSubmitPass)
+		if (g_dx12_submit_pass && c.draws_since_submit >= u32(g_dx12_submit_pass))
 			c.SubmitEarly();
 		bool formats = false;
 		for (UINT i = 0; i < kMaxRT; ++i)

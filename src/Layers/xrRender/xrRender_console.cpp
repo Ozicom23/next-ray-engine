@@ -2117,6 +2117,9 @@ void xrRender_initconsole()
 	CMD1(CCC_Dx12Stats, "stat_dx12");
 	CMD2(CCC_Dx12Threaded, "r__dx12_threaded", &ps_r__dx12_threaded);
 	CMD4(CCC_Integer, "r__dx12_gpu_pacing", &ps_r__dx12_gpu_pacing, 0, 1);
+	extern int g_dx12_submit_pass, g_dx12_submit_draws; // dx12Context.cpp: draws before an early submission
+	CMD4(CCC_Integer, "r__dx12_submit_pass", &g_dx12_submit_pass, 0, 100000);
+	CMD4(CCC_Integer, "r__dx12_submit_draws", &g_dx12_submit_draws, 0, 100000);
 	CMD3(CCC_Token, "r4_framegen", &ps_r4_framegen, framegen_token); // off, AMD FSR or Intel XeSS, vid_restart; needs an upscaler on
 	CMD4(CCC_Integer, "r4_framegen_async", &ps_r4_framegen_async, 0, 1); // FSR's interpolation on the swap chain's compute queue
 	CMD4(CCC_Integer, "r4_xefg_ui", &ps_r4_xefg_ui, 0, 1); // XeSS frame generation: UI composited (1) or interpolated, vid_restart
