@@ -55,26 +55,6 @@ void CRenderTarget::DoAsyncScreenshot()
 
 float hclip(float v, float dim) { return 2.f * v / dim - 1.f; }
 
-// The 3DSS lenses can draw after the upscaler only when every lens shader that reads the screen size (screen_res) also
-// takes its screen position from nextray_lens_res (the neXt-Ray patch mod's 3DSS lens shaders); with the stock ones
-// they draw before it, as without an upscaler. Reticles that only read their own texture work either way
-static bool scope_lenses_draw_late()
-{
-	const auto& items = RImplementation.GMBase.RGraph.mapScopeHUDSorted;
-	if (items.empty())
-		return false;
-	for (const auto& it : items)
-	{
-		ShaderElement* se = it.pSE;
-		if (!se || se->passes.empty())
-			return false;
-		R_constant_table* ct = se->passes[0]->constants._get();
-		if (ct && ct->get("screen_res") && !ct->get("nextray_lens_res"))
-			return false;
-	}
-	return true;
-}
-
 void CRenderTarget::phase_combine()
 {
 	PIX_EVENT_C(phase_combine, dx10_marker_combine);
@@ -603,18 +583,10 @@ void CRenderTarget::phase_combine()
 		{ PIX_EVENT(phase_ssfx_motion_blur); phase_ssfx_motion_blur(); }
 	}
 
-    // Without Screen Space Shaders 24's core shaders: our chain (r4_upscaler, the 3DSS lenses after it, late overlays)
+    // Without Screen Space Shaders 24's core shaders: the post chain as before SSS 24
     if (!RImplementation.o.ssfx_core)
     {
-	// With an upscaler the 3DSS lenses draw after it, at output resolution, magnifying the upscaled image
-	// (r4_upscaler_scope_late, phase_upscale): before it they magnified the render resolution scene, pixelated
-	extern int ps_r4_upscaler_scope_late;
-	m_lens_after_upscale = scope_3D_fake_enabled && m_upscale_in_scene && !Device.m_SecondViewport.IsSVPFrame() &&
-		ps_r4_upscaler_scope_late && rt_upscale_lens_src._get() && rt_upscale_lens_depth._get() && scope_lenses_draw_late();
-	if (!Device.m_SecondViewport.IsSVPFrame())
-		m_lens_before_upscale = scope_3D_fake_enabled && m_upscale_in_scene && !m_lens_after_upscale &&
-			!RImplementation.GMBase.RGraph.mapScopeHUDSorted.empty();
-	if (scope_3D_fake_enabled && !m_lens_after_upscale)
+	if (scope_3D_fake_enabled)
 	{
 		PIX_EVENT(phase_3DSSReticle);
 		phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
@@ -644,12 +616,7 @@ void CRenderTarget::phase_combine()
 
 	{ PIX_EVENT(phase_lut); phase_lut(); }	
 
-	// With an upscaler gas mask, night vision and shader scopes run after it, at output resolution (phase_upscale): its
-	// history smeared their per-frame noise, and the dim, blurred night vision image left trails behind moving things,
-	// held items most
-	m_overlays_after_upscale = m_upscale_in_scene && !Device.m_SecondViewport.IsSVPFrame() && ps_r4_upscaler_late_overlays;
-
-	if(ps_r2_mask_control.x > 0 && !m_overlays_after_upscale)
+	if(ps_r2_mask_control.x > 0)
 	{
 		{ PIX_EVENT(phase_gasmask_dudv); phase_gasmask_dudv(); }
 		if (ps_r2_drops_control.x > 0)
@@ -658,7 +625,7 @@ void CRenderTarget::phase_combine()
 		}
 	}
 	
-	if(ps_r2_nightvision > 0 && !m_overlays_after_upscale)
+	if(ps_r2_nightvision > 0)
 		{ PIX_EVENT(phase_nightvision); phase_nightvision(); }
 
 	//--DSR-- HeatVision_start
@@ -666,13 +633,13 @@ void CRenderTarget::phase_combine()
 		{ PIX_EVENT(phase_heatvision); phase_heatvision(); }
 	//--DSR-- HeatVision_end
 
-	if (scope_fake_enabled && !m_overlays_after_upscale)
+	if (scope_fake_enabled)
 	{
 		{ PIX_EVENT(phase_fakescope); phase_fakescope(); } //crookr
 	}
 
-    //SMAA, the upscaler does its own anti-aliasing (3D scope frames are not upscaled, keep SMAA there)
-	if (ps_smaa_quality && !(m_upscale_in_scene && !Device.m_SecondViewport.IsSVPFrame()))
+    //SMAA
+	if (ps_smaa_quality)
 	{
         PIX_EVENT(SMAA);
         { PIX_EVENT(phase_smaa); phase_smaa(); }
@@ -878,7 +845,7 @@ void CRenderTarget::phase_combine()
 	// SSS 24 runs its TAA and keeps the previous positions in its own path
 	if (!RImplementation.o.ssfx_core)
 	{
-	if (RImplementation.o.ssfx_taa && ps_ssfx_taa.x > 0 && !m_upscale_in_scene)
+	if (RImplementation.o.ssfx_taa && ps_ssfx_taa.x > 0)
 	{
 		{ PIX_EVENT(phase_ssfx_taa); phase_ssfx_taa(); }
 	}
@@ -1045,9 +1012,6 @@ void CRenderTarget::phase_combine()
 	}
 
 	phase_bus(ShaderBus::stage_post);
-
-	// Upscaler (DLSS / FSR): upscale rt_Color to output resolution, everything after this runs at output resolution
-	phase_upscale();
 
 	//	PP-if required
 	if (PP_Complex)
@@ -1242,97 +1206,4 @@ void CRenderTarget::phase_combine_volumetric()
 		RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 	}
 	RCache.set_ColorWriteEnable();
-}
-
-// Gas mask, night vision and shader scopes held back for the upscaler (phase_combine), in the same order
-void CRenderTarget::phase_screen_overlays()
-{
-	if (ps_r2_mask_control.x > 0)
-	{
-		phase_gasmask_dudv();
-		if (ps_r2_drops_control.x > 0)
-			phase_gasmask_drops();
-	}
-	if (ps_r2_nightvision > 0)
-		phase_nightvision();
-	if (scope_fake_enabled)
-		phase_fakescope(); //crookr
-}
-
-// The same over the upscaled image. Their shaders read the scene image as s_image (rt_Generic_0): pointed at the
-// upscaled image for these passes. Device.dwRenderWidth stays at render resolution until upscale_end_scene, so
-// screen_res and their reads of render resolution buffers (position, blur) stay as before the upscaler
-void CRenderTarget::phase_screen_overlays_upscaled()
-{
-	if (!(ps_r2_mask_control.x > 0) && !(ps_r2_nightvision > 0) && !scope_fake_enabled)
-		return;
-	ID3DBaseTexture* own = rt_Generic_0->pTexture->surface_get();
-	rt_Generic_0->pTexture->surface_set(rt_upscale_output->pSurface);
-	m_overlay_target = &rt_upscale_overlay;
-	set_viewport_size(HW.pContext, float(m_upscale_output_w), float(m_upscale_output_h));
-
-	// Night vision samples blur buffers of the scene (s_blur_2/4/8). Built again here from the upscaled image, at output
-	// resolution: the quads stay in render pixels (screen_res) and the output-sized viewport scales them, so the blur
-	// covers the same part of the screen as before, from a sharper image (r4_upscaler_nvg_blur)
-	extern int ps_r4_upscaler_nvg_blur;
-	extern int ps_r4_upscaler_nvg_res;
-	const bool nvg_blur = ps_r2_nightvision > 0 && ps_r4_upscaler_nvg_blur && !Device.m_SecondViewport.IsSVPFrame() &&
-		upscale_blur_targets();
-
-	// Night vision sized as without an upscaler (r4_upscaler_nvg_res): its shaders size their grain, scan lines and
-	// blur in pixels of screen_res, and the blur buffers' kernels are in theirs; at render resolution those came out
-	// larger by the upscale ratio (twice in performance mode: coarse grain and a far blurrier image, plain on a small
-	// screen). So these passes run with the render size set to the output's, and the position buffer the shaders
-	// read by pixel (screen_res) is one stretched to the output's size
-	const u32 render_w = Device.dwRenderWidth, render_h = Device.dwRenderHeight;
-	const bool out_res = nvg_blur && ps_r4_upscaler_nvg_res && !RImplementation.o.dx10_msaa &&
-		(m_upscale_output_w != render_w || m_upscale_output_h != render_h) && upscale_position_target();
-	if (out_res)
-	{
-		PIX_EVENT(position_upscaled);
-		u32 Offset = 0;
-		const float w = float(render_w), h = float(render_h);
-		u_setrt(m_position_out, nullptr, nullptr, nullptr);
-		set_viewport_size(HW.pContext, float(m_upscale_output_w), float(m_upscale_output_h));
-		RCache.set_CullMode(CULL_NONE);
-		RCache.set_Stencil(FALSE);
-		FVF::TL* pv = (FVF::TL*)RCache.Vertex.Lock(4, g_combine->vb_stride, Offset);
-		pv->set(0, h, EPS_S, 1.f, 0, 0.f, 1.f); pv++;
-		pv->set(0, 0, EPS_S, 1.f, 0, 0.f, 0.f); pv++;
-		pv->set(w, h, EPS_S, 1.f, 0, 1.f, 1.f); pv++;
-		pv->set(w, 0, EPS_S, 1.f, 0, 1.f, 0.f); pv++;
-		RCache.Vertex.Unlock(4, g_combine->vb_stride);
-		RCache.set_Element(s_nightvision->E[4]);
-		RCache.set_Geometry(g_combine);
-		RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-
-		swap_position_target();
-		Device.dwRenderWidth = m_upscale_output_w;
-		Device.dwRenderHeight = m_upscale_output_h;
-		RCache.constants_epoch++; // per-frame constants (screen_res...) again, at the output's size
-	}
-
-	if (nvg_blur)
-	{
-		swap_blur_targets();
-		PIX_EVENT(phase_blur_upscaled);
-		phase_blur();
-	}
-
-	phase_screen_overlays();
-
-	if (nvg_blur)
-		swap_blur_targets();
-
-	if (out_res)
-	{
-		swap_position_target();
-		Device.dwRenderWidth = render_w;
-		Device.dwRenderHeight = render_h;
-		RCache.constants_epoch++;
-	}
-
-	m_overlay_target = nullptr;
-	rt_Generic_0->pTexture->surface_set(own);
-	_RELEASE(own);
 }

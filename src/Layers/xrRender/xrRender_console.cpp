@@ -404,16 +404,6 @@ Fvector4 ps_r4_fsr_tuning         = { 1.f, 1.f, 1.f, 1.f }; // AMD defaults 1,1,
 int   ps_r4_fsr_debug_view        = 0;      // r4-only, FSR's on-screen debug view of its internal buffers
 int   ps_r4_fsr_fp16              = 1;      // r4-only, FSR shaders with 16-bit math (min16float), applied on vid_restart
 Fvector4 ps_r4_upscaler_signs     = { 1, 1, 1, 1 }; // r4-only, debug: motion vector x/y and jitter x/y sign multipliers
-// r4-only: how much the upscaler trusts the current frame over its history: 3D scope lenses, foliage (wind isn't in
-// its motion vectors), first-person items. 0 = history as usual, 1 = current frame only
-// Console name r4_upscaler_reactive: r4_upscaler_mask saved (1, 0.5, 0, 0) in the user.ltx of earlier versions, which kept
-// grass and trees pixelated (most with DLSS) after the default changed; the old name is no longer read
-Fvector4 ps_r4_upscaler_mask      = { 1.f, 0.f, 0.f, 0.f }; // y (SSS-flagged foliage) 0: at 0.5 the jittered current frame made far tree edges flicker
-int   ps_r4_upscaler_pda_late = 1;        // r4-only, the PDA screen after the upscaler at output resolution (with r4_upscaler_scope_late's targets)
-int   ps_r4_upscaler_grass_jitter = 1;    // r4-only, SSS grass jittered over the whole blade while upscaling, not only at its base (vid_restart)
-int   ps_r4_upscaler_lens_grade = 1;      // r4-only, the 3DSS lenses drawn after the upscaler go through the colour pass too
-int   ps_r4_upscaler_lens_patch = 1;      // r4-only, the stock 3DSS lens shaders take their screen position from nextray_lens_res when compiled (vid_restart)
-int   ps_r4_upscaler_late_overlays = 1;     // r4-only, gas mask, night/heat vision and shader scopes after the upscaler
 
 // Performance overlay (r4-only)
 u32 ps_perf_overlay = 0; // 0 off, 1 compact, 2 compact with the frame time graph, 3 detailed (saved by name)
@@ -857,25 +847,10 @@ extern int ps_r4_swap_wait;
 extern int ps_r4_frame_latency;
 extern int ps_r4_frame_jit;
 extern int ps_r4_post_pingpong;
-extern int ps_r4_upscaler_nvg_blur;
-extern int ps_r4_upscaler_nvg_res;
 extern int ps_r4_tree_bender_cull;
 extern int ps_r4_shader_warmup;
 extern int ps_r4_shader_progress;
 extern int ps_r4_shader_patches;
-extern int ps_r4_upscaler_jitter;
-extern int ps_r4_upscaler_scope_late;
-extern int g_upscale_frames_log;
-class CCC_UpscaleFrames : public IConsole_Command
-{
-public:
-	CCC_UpscaleFrames(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args)
-	{
-		const int n = atoi(args);
-		g_upscale_frames_log = n > 0 ? _min(n, 120) : 12;
-	}
-};
 extern float ps_r4_frame_jit_margin;
 class CCC_FramePacingStats : public IConsole_Command
 {
@@ -2336,12 +2311,6 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r4_fsr_debug_view",        &ps_r4_fsr_debug_view,             0, 1);
 	CMD4(CCC_Integer, "r4_fsr_fp16",              &ps_r4_fsr_fp16,                   0, 1);
 	CMD4(CCC_Vector4, "r4_upscaler_signs",        &ps_r4_upscaler_signs, Fvector4().set(-1, -1, -1, -1), Fvector4().set(1, 1, 1, 1));
-	CMD4(CCC_Vector4, "r4_upscaler_reactive",     &ps_r4_upscaler_mask, Fvector4().set(0, 0, 0, 0), Fvector4().set(1, 1, 1, 1));
-	CMD4(CCC_Integer, "r4_upscaler_late_overlays", &ps_r4_upscaler_late_overlays,     0, 1);
-	CMD4(CCC_Integer, "r4_upscaler_lens_grade",   &ps_r4_upscaler_lens_grade,        0, 1);
-	CMD4(CCC_Integer, "r4_upscaler_lens_patch",   &ps_r4_upscaler_lens_patch,        0, 1);
-	CMD4(CCC_Integer, "r4_upscaler_grass_jitter", &ps_r4_upscaler_grass_jitter,      0, 1);
-	CMD4(CCC_Integer, "r4_upscaler_pda_late",     &ps_r4_upscaler_pda_late,          0, 1);
 	CMD4(CCC_Integer, "r4_dlss_log",              &ps_r4_dlss_log,                   0, 2);
 #if defined(USE_DX11)
 	CMD3(CCC_Token,   "perf_overlay",             &ps_perf_overlay,                  perf_overlay_token);
@@ -2370,15 +2339,10 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r4_frame_jit", &ps_r4_frame_jit, 0, 1);
 	CMD4(CCC_Float, "r4_frame_jit_margin", &ps_r4_frame_jit_margin, 0.f, 10.f);
 	CMD4(CCC_Integer, "r4_post_pingpong", &ps_r4_post_pingpong, 0, 1); // post passes exchange targets instead of copying
-	CMD4(CCC_Integer, "r4_upscaler_nvg_blur", &ps_r4_upscaler_nvg_blur, 0, 1); // night vision blur at output resolution
-	CMD4(CCC_Integer, "r4_upscaler_nvg_res", &ps_r4_upscaler_nvg_res, 0, 1); // night vision's grain and blur sized by the output resolution
 	CMD4(CCC_Integer, "r4_tree_bender_cull", &ps_r4_tree_bender_cull, 0, 1); // benders out of a tree's reach go last
 	CMD4(CCC_Integer, "r4_shader_warmup", &ps_r4_shader_warmup, 0, 1); // cached shaders created at the game start
 	CMD4(CCC_Integer, "r4_shader_progress", &ps_r4_shader_progress, 0, 1); // shader compilation progress window at the game start
 	CMD4(CCC_Integer, "r4_shader_patches", &ps_r4_shader_patches, 0, 0xFFF); // patch mod shader changes in use (bits), vid_restart
-	CMD4(CCC_Integer, "r4_upscaler_jitter", &ps_r4_upscaler_jitter, 0, 2); // 1 on, 0 off, 2 off while aiming through 3DSS lenses drawn before the upscaler
-	CMD4(CCC_Integer, "r4_upscaler_scope_late", &ps_r4_upscaler_scope_late, 0, 1); // 3DSS lenses after the upscaler, vid_restart
-	CMD1(CCC_UpscaleFrames, "stat_upscale_frames"); // the next n frames' scope view and upscaler state to the log
 	CMD1(CCC_FramePacingStats, "stat_frame_pacing");
 	CMD1(CCC_TexStreamStats, "stat_tex_stream");
 	CMD4(CCC_Integer, "r4_sky_on_demand", &ps_r4_sky_on_demand, 0, 1); // read when the weathers are created

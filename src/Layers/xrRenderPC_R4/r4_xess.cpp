@@ -150,7 +150,7 @@ bool CXeSS::CreateFeature(u32 render_w, u32 render_h, u32 out_w, u32 out_h, u32 
 	m_out_w = out_w;
 	m_out_h = out_h;
 	m_quality = quality;
-	// The reactive mask is usually on (r4_upscaler_reactive); Evaluate initializes again if a frame has none
+	// Evaluate initializes again when a frame's reactive mask comes or goes
 	if (!InitFeature(true))
 		return false;
 
@@ -176,7 +176,7 @@ bool CXeSS::Evaluate(const UpscalerEvalParams& p)
 	if (!m_feature)
 		return false;
 
-	// The mask comes and goes with r4_upscaler_reactive: XeSS wants it in every frame when initialized with it
+	// XeSS wants the mask in every frame when initialized with it
 	if (!!p.reactive != m_mask)
 	{
 		HW.pContext->Synchronize();

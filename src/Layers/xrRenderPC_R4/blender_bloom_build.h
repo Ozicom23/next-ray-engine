@@ -39,34 +39,6 @@ public:
 	virtual ~CBlender_postprocess_msaa();
 };
 
-// Final post-process pass reading the upscaler output (output resolution) instead of the scene target
-class CBlender_postprocess_upscaled : public IBlender
-{
-public:
-	virtual LPCSTR getComment() { return "INTERNAL: postprocess from upscaler output"; }
-	virtual BOOL canBeDetailed() { return FALSE; }
-	virtual BOOL canBeLMAPped() { return FALSE; }
-
-	virtual void Compile(CBlender_Compile& C);
-
-	CBlender_postprocess_upscaled();
-	virtual ~CBlender_postprocess_upscaled();
-};
-
-// The colour pass undone (element 0, with the table of element 2) and done (1) around the 3DSS lenses drawn after the upscaler
-class CBlender_lens_grade : public IBlender
-{
-public:
-	virtual LPCSTR getComment() { return "INTERNAL: 3DSS lenses, colour pass"; }
-	virtual BOOL canBeDetailed() { return FALSE; }
-	virtual BOOL canBeLMAPped() { return FALSE; }
-
-	virtual void Compile(CBlender_Compile& C);
-
-	CBlender_lens_grade();
-	virtual ~CBlender_lens_grade();
-};
-
 class CBlender_ssfx_bloom_build : public IBlender
 {
 public:

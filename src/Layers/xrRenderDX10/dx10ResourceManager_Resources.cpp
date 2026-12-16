@@ -174,39 +174,6 @@ void CResourceManager::_DeletePass(const SPass* P)
 }
 
 #if defined(USE_DX11)
-// SSS's grass (deffer_grass.vs) takes the TAA jitter only below a height of 0.1 (if (H < 0.1f) O.hpos.xy =
-// ssfx_taa_jitter(O.hpos)), so the blade above its base was never jittered. The upscalers take the jitter back out of
-// every pixel: the blades shook by it and were never sampled between pixels, grass stayed at render resolution
-// (pixelated, most with DLSS and lower internal resolutions; PC test) while the rest came out sharp. With
-// r4_upscaler_grass_jitter the condition also passes while the upscaler jitters (nextray_upscale_jitter not zero), in
-// memory when compiled; without the upscaler SSS TAA keeps its own. Patched shaders compile under their own name
-static bool patch_grass_jitter_shader(LPCSTR data, xr_string& patched)
-{
-	extern int ps_r4_upscaler_grass_jitter;
-	if (!ps_r4_upscaler_grass_jitter || strstr(data, "nextray_upscale_jitter"))
-		return false;
-
-	static const char condition[] = "if (H < 0.1f)";
-	static const char jitter[] = "O.hpos.xy = ssfx_taa_jitter(O.hpos);";
-	LPCSTR hit = strstr(data, condition);
-	if (!hit)
-		return false;
-	LPCSTR next = hit + sizeof(condition) - 1;
-	while (*next == ' ' || *next == '\t' || *next == '\r' || *next == '\n')
-		++next;
-	if (strncmp(next, jitter, sizeof(jitter) - 1) || strstr(next, condition))
-		return false;
-
-	// The declaration first, then the file as it is, its line numbers kept for compile errors
-	patched = "uniform float4 nextray_upscale_jitter;\n#line 1\n";
-	patched.append(data, hit - data);
-	patched += "if (H < 0.1f || any(nextray_upscale_jitter.xy != 0))";
-	patched += hit + sizeof(condition) - 1;
-	return true;
-}
-#endif
-
-#if defined(USE_DX11)
 // Tree instancing (r4_tree_instancing, r__dsgraph_render.cpp): a tree vertex shader asked for as <name>_xrinst is the
 // shader's own source with its per-tree constants (m_xform, m_xform_v, c_scale, c_bias, c_sun) made statics that main
 // sets from xr_tree_inst for its instance (9 rows each, as FTreeVisual::write_instance fills them), in memory when
@@ -436,7 +403,6 @@ SVS* CResourceManager::_CreateVS(LPCSTR _name)
 		LPCSTR compile_name = name;
 #if defined(USE_DX11)
 		xr_string patched;
-		string_path patched_name;
 		if (tree_instanced)
 		{
 			// A variant made by including another tree shader (#include "deffer_tree_bump.vs"): that one's text in
@@ -468,14 +434,6 @@ SVS* CResourceManager::_CreateVS(LPCSTR _name)
 			}
 			src = patched.c_str();
 			src_size = u32(patched.size());
-		}
-		else if (patch_grass_jitter_shader(data, patched))
-		{
-			Msg("* %s.vs: grass jittered over the whole blade while upscaling (r4_upscaler_grass_jitter)", shName);
-			src = patched.c_str();
-			src_size = u32(patched.size());
-			xr_strconcat(patched_name, name, "_nxjit1");
-			compile_name = patched_name;
 		}
 #endif
 		HRESULT const _hr = ::Render->shader_compile(compile_name, (DWORD const*)src, src_size, c_entry, c_target,
@@ -528,92 +486,6 @@ void CResourceManager::_DeleteVS(const SVS* vs)
 	}
 	Msg("! ERROR: Failed to find compiled vertex-shader '%s'", *vs->cName);
 }
-
-#if defined(USE_DX11)
-// The 3DSS lens shaders (any 3DSS for GAMMA version) take their screen position from the render resolution
-// (I.hpos.xy * screen_res.zw); drawn after the upscaler, at output resolution, they need nextray_lens_res there (0 without
-// it, which leaves them as they were). 3DSS 5.05 also centres the reticle and the scope's edge shadow on a screen pixel
-// (owc_axis * screen_res.xy, compared with I.hpos.xy): at render resolution that pixel was off, and the shadow covered the
-// whole lens (black scopes, issues #13, #14). With r4_upscaler_lens_patch the source is changed so when it's compiled, in
-// memory: only those expressions in these three shaders, and only when they don't take nextray_lens_res themselves. A
-// version that uses the pixel position in any other way is left as it is: its lenses draw before the upscaler
-// (scope_lenses_draw_late). Patched ones compile under their own name, so their cache entry is separate from the stock one
-static u32 count_of(LPCSTR data, LPCSTR what)
-{
-	u32 count = 0;
-	for (LPCSTR p = strstr(data, what); p; p = strstr(p + xr_strlen(what), what))
-		++count;
-	return count;
-}
-
-static bool patch_3dss_lens_shader(LPCSTR sh_name, LPCSTR data, xr_string& patched)
-{
-	extern int ps_r4_upscaler_lens_patch;
-	// Screen Space Shaders 24 (o.ssfx_core) draws the lenses after any upscaler at output resolution itself
-	if (!ps_r4_upscaler_lens_patch || RImplementation.o.ssfx_core)
-		return false;
-	if (stricmp(sh_name, "models_scope_reticle") && stricmp(sh_name, "models_scope_reticle_precise") &&
-		stricmp(sh_name, "transparent_hud"))
-		return false;
-	if (strstr(data, "nextray_lens_res"))
-		return false;
-
-	static const struct { LPCSTR pattern, replacement; } rules[] = {
-		{ "I.hpos.xy * screen_res.zw", "I.hpos.xy * (nextray_lens_res.x > 0 ? nextray_lens_res.zw : screen_res.zw)" },
-		{ "owc_axis * screen_res.xy", "owc_axis * (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy)" },
-		// Sizes in screen pixels, larger by the upscale ratio at render resolution (issue #13): night vision's grain, scan
-		// lines and sharpening, the thermal picture's blocks (rounded up to whole render pixels, all the heat has), the
-		// see-through scope body's blur
-		{ "float2 pixel = 1.0 / screen_res.xy;", "float2 pixel = 1.0 / (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy);" },
-		{ "float2(3.0, 3.0) / screen_res.xy", "float2(3.0, 3.0) / (nextray_lens_res.x > 0 ? nextray_lens_res.xy : screen_res.xy)" },
-		{ "tc.y * screen_res.y * 2.0", "tc.y * (nextray_lens_res.x > 0 ? nextray_lens_res.y : screen_res.y) * 2.0" },
-		{ "? int(current_zoom) : 1;", "? max(1, ceil(int(current_zoom) * (nextray_lens_res.x > 0 ? screen_res.x * nextray_lens_res.z : 1))) : 1;" },
-		{ "screen_res.zw * HUD_SCENE_BLUR_STEP", "(nextray_lens_res.x > 0 ? nextray_lens_res.zw : screen_res.zw) * HUD_SCENE_BLUR_STEP" },
-	};
-	if (!strstr(data, rules[0].pattern))
-		return false;
-
-	// Every use of the pixel position has to be a known one: the screen position, or 5.05's distance to the axis pixel
-	u32 known = count_of(data, rules[0].pattern);
-	if (strstr(data, rules[1].pattern))
-		known += count_of(data, "I.hpos.xy, owc_axis_px)");
-	if (count_of(data, "I.hpos.xy") != known)
-	{
-		Msg("! %s.ps: this 3DSS version uses the pixel position in a new way, its lenses draw before the upscaler", sh_name);
-		return false;
-	}
-
-	// The declaration first, then the file as it is, its line numbers kept for compile errors
-	patched = "uniform float4 nextray_lens_res;\n#line 1\n";
-	u32 count = 0;
-	for (LPCSTR p = data;;)
-	{
-		LPCSTR hit = nullptr;
-		u32 rule = 0;
-		for (u32 i = 0; i < std::size(rules); ++i)
-		{
-			LPCSTR h = strstr(p, rules[i].pattern);
-			if (h && (!hit || h < hit))
-			{
-				hit = h;
-				rule = i;
-			}
-		}
-		if (!hit)
-		{
-			patched += p;
-			break;
-		}
-		patched.append(p, hit - p);
-		patched += rules[rule].replacement;
-		p = hit + xr_strlen(rules[rule].pattern);
-		++count;
-	}
-	Msg("* %s.ps: 3DSS lens screen position from the upscaler's output (%u place(s), r4_upscaler_lens_patch)", sh_name,
-		count);
-	return true;
-}
-#endif
 
 //--------------------------------------------------------------------------------------------------------------
 SPS* CResourceManager::_CreatePS(LPCSTR _name)
@@ -720,18 +592,6 @@ SPS* CResourceManager::_CreatePS(LPCSTR _name)
 		LPCSTR src = data;
 		u32 src_size = size;
 		LPCSTR compile_name = name;
-#if defined(USE_DX11)
-		xr_string patched;
-		string_path patched_name;
-		if (patch_3dss_lens_shader(shName, data, patched))
-		{
-			src = patched.c_str();
-			src_size = u32(patched.size());
-			xr_strconcat(patched_name, name, "_nxlens3");
-			compile_name = patched_name;
-		}
-#endif
-
 		HRESULT const _hr = ::Render->shader_compile(compile_name, (DWORD const*)src, src_size, c_entry, c_target,
 		                                             D3D10_SHADER_PACK_MATRIX_ROW_MAJOR, (void*&)_ps);
 

@@ -274,7 +274,6 @@ namespace R_dsgraph
 #ifdef USE_DX11
 		mapDSGraphItems<float, true> mapScopeHUDSorted;
 		mapDSGraphItems<float, false> mapScopeHUD;
-		mapDSGraphItems<float, true> mapPDALate; // the PDA screen held back for after the upscaler (upscale_pda_late)
 		mapDSGraphItems<float, false> mapScopeCamAttached;
 		mapDSGraphItems<float, false> mapScopeCamAttachedSorted;
 
@@ -368,7 +367,6 @@ namespace R_dsgraph
 				mapScopeCamAttachedSorted.clear_and_free();
 				mapScopeHUD.clear_and_free();
 				mapScopeHUDSorted.clear_and_free();
-				mapPDALate.clear_and_free();
 
                 mapScopeHUDFix.clear_and_free();
                 HUDMask.clear_and_free();
@@ -401,7 +399,6 @@ namespace R_dsgraph
 				mapScopeCamAttachedSorted.clear();
 				mapScopeHUD.clear();
 				mapScopeHUDSorted.clear();
-				mapPDALate.clear();
 
                 mapScopeHUDFix.clear();
                 HUDMask.clear();

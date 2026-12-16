@@ -375,32 +375,23 @@ CRenderTarget::CRenderTarget()
 	// are restored to the output resolution at the end of the constructor
 	Device.dwRenderWidth = Device.dwWidth;
 	Device.dwRenderHeight = Device.dwHeight;
-	b_postprocess_upscaled = nullptr;
-	b_lens_grade = nullptr;
 	m_upscaler = GetUpscaler(RImplementation.o.upscaler);
 	m_upscale_enabled = false;
-	m_upscale_in_scene = false;
-	m_upscale_done = false;
-	m_upscale_hud_depth = false;
 	m_upscale_reset = true;
 	m_upscale_output_w = m_upscale_render_w = Device.dwWidth;
 	m_upscale_output_h = m_upscale_render_h = Device.dwHeight;
-	m_upscale_jitter_phases = 8;
-	m_upscale_jitter_index = 0;
-	m_upscale_jitter.set(0.f, 0.f);
 	m_upscale_last_frame = 0;
 	m_upscale_last_cam.set(0.f, 0.f, 0.f);
-	m_upscale_saved_zb = nullptr;
-	m_overlays_after_upscale = false;
-	m_lens_after_upscale = false;
-	m_lens_before_upscale = false;
-	m_overlay_target = nullptr;
 
 	RImplementation.upscale_sss = false;
 	Device.External_Upscale_Width = Device.External_Upscale_Height = 0;
-	// With Screen Space Shaders 24's own upscaler (ssfx_upscaler) on, that one upscales
-	if (m_upscaler && RImplementation.o.ssfx_core && ps_ssfx_upscaler > 0)
+	// Only in Screen Space Shaders 24's upscaling step, and not while SSS 24's own upscaler (ssfx_upscaler) is on
+	if (m_upscaler && (!RImplementation.o.ssfx_core || RImplementation.o.dx10_msaa || ps_ssfx_upscaler > 0))
+	{
+		if (!RImplementation.o.ssfx_core)
+			Msg("! %s: off, it needs Screen Space Shaders 24", m_upscaler->Name());
 		m_upscaler = nullptr;
+	}
 	if (m_upscaler)
 	{
 		u32 quality = ps_r4_upscaler_quality;
@@ -408,19 +399,15 @@ CRenderTarget::CRenderTarget()
 		if (m_upscaler->CreateFeature(m_upscale_render_w, m_upscale_render_h, m_upscale_output_w, m_upscale_output_h, quality))
 		{
 			m_upscale_enabled = true;
-			m_upscale_jitter_phases = CUpscaler::GetJitterPhaseCount(m_upscale_render_w, m_upscale_output_w);
 			Device.dwRenderWidth = m_upscale_render_w;
 			Device.dwRenderHeight = m_upscale_render_h;
-			if (RImplementation.o.ssfx_core && !RImplementation.o.dx10_msaa)
-			{
-				// Screen Space Shaders 24 renders the scene at Real_Width and calls phase_upscale_sss where its own
-				// upscalers would run
-				m_upscale_sss = true;
-				RImplementation.upscale_sss = true;
-				Device.Real_Width = Device.External_Upscale_Width = m_upscale_render_w;
-				Device.Real_Height = Device.External_Upscale_Height = m_upscale_render_h;
-				Device.Current_RenderScale = float(m_upscale_render_w) / float(m_upscale_output_w);
-			}
+			// Screen Space Shaders 24 renders the scene at Real_Width and calls phase_upscale_sss where its own
+			// upscalers would run
+			m_upscale_sss = true;
+			RImplementation.upscale_sss = true;
+			Device.Real_Width = Device.External_Upscale_Width = m_upscale_render_w;
+			Device.Real_Height = Device.External_Upscale_Height = m_upscale_render_h;
+			Device.Current_RenderScale = float(m_upscale_render_w) / float(m_upscale_output_w);
 		}
 		else
 		{
@@ -1453,38 +1440,9 @@ CRenderTarget::CRenderTarget()
 	s_menu.create("distort");
 	g_menu.create(FVF::F_TL, RCache.Vertex.Buffer(), RCache.QuadIB);
 
-	// Upscaler: depth readable by the upscaler, upscaled color and the final pass reading it
+	// Upscaler: the targets after it are at output resolution
 	if (m_upscale_enabled)
 	{
-		rt_upscale_depth.create(r4_RT_upscale_depth, m_upscale_render_w, m_upscale_render_h, D3DFMT_D24S8);
-		rt_upscale_output.create(r4_RT_upscale_output, m_upscale_output_w, m_upscale_output_h, D3DFMT_A16B16G16R16F, 1, true);
-		rt_upscale_overlay.create(r4_RT_upscale_overlay, m_upscale_output_w, m_upscale_output_h, D3DFMT_A16B16G16R16F, 1);
-		// The scene's depth at output resolution, for the 3DSS lenses and the PDA screen drawn after the upscaler: the PDA
-		// needs it with r4_upscaler_scope_late 0 too (it went back into the scene, smeared by the upscaler, issue #14)
-		rt_upscale_lens_depth.create("$user$nextray_lens_depth", m_upscale_output_w, m_upscale_output_h, D3DFMT_D24S8);
-		extern int ps_r4_upscaler_scope_late;
-		if (ps_r4_upscaler_scope_late)
-		{
-			rt_upscale_lens_src.create(r4_RT_upscale_lens_src, m_upscale_output_w, m_upscale_output_h, D3DFMT_A16B16G16R16F, 1);
-			// The colour pass around them, with the headers its own shader includes (Screen Space Shaders')
-			string_path fn;
-			bool have = !RImplementation.o.dx11_hdr10; // r4_hdr10_on: combine_2 leaves the colours as they are, above 1 too
-			for (LPCSTR name : { "check_screenspace.h", "img_corrections.h", "tonemapping.h", "nextray_lens_grade.h" })
-			{
-				string_path file;
-				xr_strconcat(file, "r3\\", name);
-				have = have && FS.exist(fn, "$game_shaders$", file);
-			}
-			if (have)
-			{
-				rt_upscale_lens_lut.create(r4_RT_upscale_lens_lut, 1024, 32, D3DFMT_A16B16G16R16F, 1);
-				b_lens_grade = xr_new<CBlender_lens_grade>();
-				s_lens_grade.create(b_lens_grade, "r4\\lens_grade");
-			}
-		}
-		b_postprocess_upscaled = xr_new<CBlender_postprocess_upscaled>();
-		s_postprocess_upscaled.create(b_postprocess_upscaled, "r4\\postprocess_upscaled");
-
 		Device.dwRenderWidth = m_upscale_output_w;
 		Device.dwRenderHeight = m_upscale_output_h;
 	}
@@ -1498,8 +1456,6 @@ CRenderTarget::CRenderTarget()
 	dwWidth = Device.dwRenderWidth;
 	dwHeight = Device.dwRenderHeight;
 }
-
-void upscale_mask_release();
 
 int ps_r4_post_pingpong = 1;
 
@@ -1530,10 +1486,7 @@ void CRenderTarget::post_result(ref_rt& dest)
 {
 	if (!m_post_chain || &dest != &rt_Color)
 	{
-		// Through the textures, as before the post chain: after an upscaler (phase_screen_overlays_upscaled)
-		// rt_Generic_0's texture is the upscaled image and dest the output sized overlay target, while
-		// rt_Generic_0->pSurface stays the render resolution one (copying there lost the overlay: a red screen with
-		// night vision under FSR)
+		// Through the textures, as before the post chain
 		ID3DBaseTexture* to = rt_Generic_0->pTexture->surface_get();
 		ID3DBaseTexture* from = dest->pTexture->surface_get();
 		HW.pContext->CopyResource(to, from);
@@ -1543,51 +1496,6 @@ void CRenderTarget::post_result(ref_rt& dest)
 	}
 	swap_rt_resources(&*rt_Generic_0, &*rt_Color);
 	m_post_swaps++;
-}
-
-int ps_r4_upscaler_nvg_blur = 1;
-
-bool CRenderTarget::upscale_blur_targets()
-{
-	const u32 w = m_upscale_output_w, h = m_upscale_output_h;
-	if (w < 16 || h < 16)
-		return false;
-	if (m_blur_out[0] && m_blur_out_w == w && m_blur_out_h == h)
-		return true;
-	static const char* names[6] = { "$user$blur_h_2_out", "$user$blur_2_out", "$user$blur_h_4_out", "$user$blur_4_out",
-		"$user$blur_h_8_out", "$user$blur_8_out" };
-	for (u32 i = 0; i < 6; i++)
-	{
-		const u32 div = 2u << (i / 2);
-		m_blur_out[i].destroy();
-		m_blur_out[i].create(names[i], w / div, h / div, D3DFMT_A8R8G8B8);
-	}
-	m_blur_out_w = w;
-	m_blur_out_h = h;
-	return true;
-}
-
-int ps_r4_upscaler_nvg_res = 1;
-
-bool CRenderTarget::upscale_position_target()
-{
-	const u32 w = m_upscale_output_w, h = m_upscale_output_h;
-	if (w < 16 || h < 16)
-		return false;
-	if (m_position_out && m_position_out->dwWidth == w && m_position_out->dwHeight == h)
-		return true;
-	m_position_out.destroy();
-	m_position_out.create("$user$position_out", w, h, D3DFMT_A16B16G16R16F);
-	return !!m_position_out;
-}
-
-void CRenderTarget::swap_position_target() { swap_rt_resources(&*rt_Position, &*m_position_out); }
-
-void CRenderTarget::swap_blur_targets()
-{
-	ref_rt* blur[6] = { &rt_blur_h_2, &rt_blur_2, &rt_blur_h_4, &rt_blur_4, &rt_blur_h_8, &rt_blur_8 };
-	for (u32 i = 0; i < 6; i++)
-		swap_rt_resources(&**blur[i], &*m_blur_out[i]);
 }
 
 // Both targets end the chain holding the result, on their own resources (the same state as after the copies)
@@ -1608,8 +1516,6 @@ void CRenderTarget::post_chain_end()
 
 ref_rt& CRenderTarget::overlay_target()
 {
-	if (m_overlay_target)
-		return *m_overlay_target;
 	return RImplementation.o.dx10_msaa ? rt_Generic : rt_Color;
 }
 
@@ -1640,13 +1546,9 @@ void CRenderTarget::phase_ui_3d_icons_postprocess()
 
 CRenderTarget::~CRenderTarget()
 {
-	upscale_end_scene();
-	upscale_mask_release();
 	if (m_upscaler)
 		m_upscaler->ReleaseFeature();
 	g_svp_keep_main_prev = false;
-	xr_delete(b_postprocess_upscaled);
-	xr_delete(b_lens_grade);
 
 	_RELEASE(t_ss_async);
 

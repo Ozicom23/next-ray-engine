@@ -3,10 +3,10 @@
 What neXt-Ray adds to Modded Exes, with the console commands and their defaults. Back to the [README](../README.md).
 
 ## Upscaling
-DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only). Video > Advanced. With Screen Space Shaders 24 (GAMMA since December
-2026) it runs as that one's upscaler, and Screen Space Shaders draws the scopes, PDA and overlays after it; keep the
-Screen Space Shaders upscaler (`ssfx_upscaler`) off. The four `late`/`lens` settings below are for setups without
-Screen Space Shaders 24.
+DLSS 4, FSR 3.1 and XeSS (XeSS on DX12 only), as Screen Space Shaders 24's upscaler: SSS 24 renders the scene at the
+lower resolution and draws the scopes, PDA and overlays after it. Needs Screen Space Shaders 24 (GAMMA since December
+2026). On DX12 it is set in SSS 24's own menu (MCM > Screen Space Shaders > Upscalers); on DX11 SSS 24's own upscaler
+is the one to use.
 
 | Command | Default | |
 |---|---|---|
@@ -15,11 +15,6 @@ Screen Space Shaders 24.
 | `r4_upscaler_scale` | 0 | custom render scale, 0 = the quality mode's |
 | `r4_dlss_preset` | `default` | DLSS model preset |
 | `r4_fsr_fp16` | 1 | FSR with 16-bit math |
-| `r4_upscaler_late_overlays` | 1 | gas mask, night vision and scopes drawn after the upscaler |
-| `r4_upscaler_scope_late` | 1 | 3DSS scope lenses drawn after the upscaler |
-| `r4_upscaler_lens_grade` | 1 | those lenses get the game's color grading too |
-| `r4_upscaler_pda_late` | 1 | PDA screen drawn after the upscaler |
-| `r4_upscaler_jitter` | 2 | camera jitter: 0 off, 1 on, 2 off while aiming through a lens |
 
 ## DirectX 12
 `AnomalyDX12AVX.exe`. DX11 (`AnomalyDX11AVX.exe`) stays for older PCs.

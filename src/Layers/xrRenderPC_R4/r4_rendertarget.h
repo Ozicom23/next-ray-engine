@@ -19,41 +19,18 @@ private:
 	u32 dwHeight;
 	u32 dwAccumulatorClearMark;
 
-	// Upscaler (DLSS / FSR) state
-	IBlender* b_postprocess_upscaled;
-	IBlender* b_lens_grade;
+	// Upscaler (r4_upscaler, in Screen Space Shaders 24's upscaling step) state
 	class CUpscaler* m_upscaler;
 	bool m_upscale_enabled;
-	bool m_upscale_in_scene;
-	bool m_upscale_done; // phase_pp reads rt_upscale_output this frame
-	bool m_upscale_hud_depth; // HW.pBaseZB still needs the scene's depth for the HUD UI (upscale_hud_ui_depth)
 	bool m_upscale_reset;
 	u32 m_upscale_render_w, m_upscale_render_h;
 	u32 m_upscale_output_w, m_upscale_output_h;
-	u32 m_upscale_jitter_phases;
-	u32 m_upscale_jitter_index;
-	Fvector2 m_upscale_jitter; // render pixels
 	u32 m_upscale_last_frame;
 	Fvector m_upscale_last_cam;
-	ID3DDepthStencilView* m_upscale_saved_zb;
-	bool m_overlays_after_upscale; // this frame the screen overlays run after the upscaler, at output resolution
-	bool m_lens_after_upscale; // this frame the 3DSS lenses draw after the upscaler, at output resolution (r4_upscaler_scope_late)
-	bool m_lens_before_upscale; // the frame before drew 3DSS lenses before the upscaler (r4_upscaler_jitter 2 then turns it off)
-	ref_rt* m_overlay_target;      // set while they do
 	// Post-process ping-pong (r4_post_pingpong): passes that draw the scene image into rt_Color and copied it back into
 	// rt_Generic_0 exchange the two targets' resources instead; post_chain_end copies once so both hold the result
 	bool m_post_chain = false;
 	u32 m_post_swaps = 0;
-	// Night vision after an upscaler (r4_upscaler_nvg_blur): its blur buffers built again from the upscaled image at
-	// output resolution, in these targets exchanged with rt_blur_h_2..rt_blur_8 for the overlay passes
-	ref_rt m_blur_out[6];
-	u32 m_blur_out_w = 0, m_blur_out_h = 0;
-	// The position buffer stretched to the output's size (phase_screen_overlays_upscaled, r4_upscaler_nvg_res)
-	ref_rt m_position_out;
-	bool upscale_position_target();
-	void swap_position_target();
-	bool upscale_blur_targets();
-	void swap_blur_targets();
 public:
 	enum eStencilOptimizeMode
 	{
@@ -176,12 +153,6 @@ public:
 	ref_rt rt_ui_3d_icons_depth;
 
 	// Upscaler (DLSS / FSR)
-	ref_rt rt_upscale_depth;  // scene depth/stencil at render resolution, readable by the upscaler
-	ref_rt rt_upscale_output; // upscaled scene color at output resolution
-	ref_rt rt_upscale_overlay; // output resolution, the screen overlays draw here and are copied to rt_upscale_output
-	ref_rt rt_upscale_lens_lut;   // 1024 x 32: the colour pass undone, as a table (r4_upscaler_lens_grade)
-	ref_rt rt_upscale_lens_src;   // output resolution: the upscaled image the 3DSS lenses magnify (r4_upscaler_scope_late)
-	ref_rt rt_upscale_lens_depth; // output resolution: scene depth for the lenses, from rt_upscale_depth
 
 	ref_rt rt_blur_h_2;
 	ref_rt rt_blur_2;
@@ -455,8 +426,6 @@ private:
 public:
 	ref_shader s_postprocess;
 	ref_shader s_postprocess_msaa;
-	ref_shader s_postprocess_upscaled;
-	ref_shader s_lens_grade; // the colour pass for the 3DSS lenses after the upscaler (r4_upscaler_lens_grade)
 	ref_geom g_postprocess;
 	ref_shader s_menu;
 	ref_geom g_menu;
@@ -520,20 +489,16 @@ public:
 	void phase_gasmask_drops();
 	void phase_gasmask_dudv();
 	void phase_nightvision();
-	// Screen overlays (gas mask, night vision, shader scopes): their target, and the passes before or after an upscaler
+	// Screen overlays (gas mask, night vision, shader scopes): their target
 	ref_rt& overlay_target();
 	// A pass drew the next scene image into dest: rt_Generic_0 takes it (exchanged with rt_Color in the post chain,
 	// copied otherwise)
 	void post_result(ref_rt& dest);
 	void post_chain_begin();
 	void post_chain_end();
-	void phase_screen_overlays();
-	void phase_screen_overlays_upscaled();
 	void phase_fakescope(); //crookr
 	void phase_heatvision(); //--DSR-- HeatVision
 	void phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
-	void lens_grade_pass(const ref_rt& target, u32 element);
-	void phase_3DSSReticle_upscaled(); // the same over the upscaled image (r4_upscaler_scope_late)
 	void phase_lut();
 	void phase_smaa();
 	void phase_scene_prepare();
@@ -630,20 +595,13 @@ public:
 	void phase_ui_3d_icons_postprocess();
 	void phase_pp();
 
-	// Upscaler: the 3D scene renders at upscale_render_width() x upscale_render_height() and is upscaled before phase_pp.
-	// Between upscale_begin_scene() and upscale_end_scene() Device.dwRenderWidth/dwHeight and HW.pBaseZB
-	// describe the render resolution, so the existing passes need no changes.
+	// Upscaler: Screen Space Shaders 24 renders the scene at upscale_render_width() x upscale_render_height() and calls
+	// phase_upscale_sss where its own upscalers would run
 	bool upscale_enabled() const { return m_upscale_enabled; }
-	bool upscale_in_scene() const { return m_upscale_in_scene; }
 	u32 upscale_render_width() const { return m_upscale_render_w; }
 	u32 upscale_render_height() const { return m_upscale_render_h; }
-	void upscale_begin_scene();
-	void upscale_end_scene();
-	void phase_upscale();
 	bool phase_upscale_sss(); // r4_upscaler in Screen Space Shaders 24's path (m_upscale_sss)
 	bool m_upscale_sss = false; // r4_upscaler runs as Screen Space Shaders 24's upscaler (o.ssfx_core, ssfx_upscaler off)
-	void upscale_hud_ui_depth();
-	void phase_pda_upscaled();
 
 	virtual void set_blur(float f) { param_blur = f; }
 	virtual void set_gray(float f) { param_gray = f; }

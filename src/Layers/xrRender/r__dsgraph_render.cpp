@@ -1038,15 +1038,6 @@ void CDSGraphManager::r_dsgraph_render_ScopeSorted()  //  Redotix99: for 3D Shad
 	RImplementation.rmNormal();
 }
 
-// The PDA screen held back for after the upscaler (upscale_pda_late), as in r_dsgraph_render_sorted_hud
-void CDSGraphManager::r_dsgraph_render_PDALate()
-{
-	CHudInitializer initializer(true);
-	RImplementation.rmNear();
-	r_dsgraph_render_graph_sorted(RGraph.mapPDALate, true);
-	RImplementation.rmNormal();
-}
-
 void CDSGraphManager::r_dsgraph_render_ScopeSorted_fix(int phase)  //  Redotix99: for 3D Shader Based Scopes
 {
     // Change projection

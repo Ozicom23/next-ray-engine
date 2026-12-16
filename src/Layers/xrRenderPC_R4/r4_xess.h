@@ -30,7 +30,7 @@ private:
 	bool m_available = false;
 	void* m_context = nullptr; // xess_context_handle_t
 	bool m_feature = false;    // xessD3D12Init done for the current sizes
-	bool m_mask = false;       // initialized with the responsive pixel mask (r4_upscaler_reactive)
+	bool m_mask = false;       // initialized with the responsive pixel mask
 	u32 m_out_w = 0, m_out_h = 0, m_quality = 0;
 	u32 m_eval_failures = 0;
 	std::atomic<bool> m_eval_failed{ false }; // the last evaluation failed where it was recorded

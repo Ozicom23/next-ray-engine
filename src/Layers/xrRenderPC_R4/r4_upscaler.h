@@ -69,10 +69,6 @@ public:
 	virtual void ReleaseFeature() = 0;
 
 	virtual bool Evaluate(const UpscalerEvalParams& p) = 0;
-
-	// Halton(2,3) sub-pixel jitter in [-0.5, 0.5] render pixels
-	static void GetJitter(u32 index, u32 phase_count, float& x, float& y);
-	static u32 GetJitterPhaseCount(u32 render_w, u32 out_w);
 };
 
 // Upscaler implementation for EUpscalerType, nullptr for upscaler_off (and XeSS outside the DX12 renderer)

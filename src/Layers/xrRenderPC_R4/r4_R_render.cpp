@@ -153,15 +153,6 @@ void CRender::Render()
 		return;
 	}
 
-	// Upscaler: render the scene at the internal resolution until Target->phase_upscale() upscales it.
-	// The guard restores the output resolution if the frame leaves early.
-	Target->upscale_begin_scene();
-	struct upscale_scene_guard
-	{
-		CRenderTarget* T;
-		~upscale_scene_guard() { T->upscale_end_scene(); }
-	} upscale_guard = { Target };
-
     Device.dwWidth = Device.Real_Width;
     Device.dwHeight = Device.Real_Height;
     if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
