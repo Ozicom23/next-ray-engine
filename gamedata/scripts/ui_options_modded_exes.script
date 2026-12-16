@@ -21,6 +21,8 @@ local deck_preset = {
 	{ cmd = "r4_sun_smap_scale",    index = 3, value = 0.5,  mode = "min", default = 1 }, -- far sun cascade at half resolution
 	{ cmd = "r__tf_aniso",                     value = 8,    mode = "min", default = 16 }, -- anisotropic filtering x8
 	{ cmd = "ssfx_il_quality",                 value = 16,   mode = "min", default = 32 }, -- indirect light samples
+	{ cmd = "ssfx_cascades_delay",  index = 2, value = 2,    mode = "max", default = 1 }, -- middle sun cascade redrawn every 3rd frame (SSS 24)
+	{ cmd = "ssfx_cascades_delay",  index = 3, value = 4,    mode = "max", default = 2 }, -- far sun cascade redrawn every 5th frame (SSS 24)
 	{ cmd = "lua_parallel_gc_paced",           value = 2,    mode = "max", default = 1 }, -- Lua GC's atomic phase split up (fewer hitches)
 }
 local deck_preset_section = "deck_preset"

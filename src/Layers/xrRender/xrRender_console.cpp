@@ -778,6 +778,8 @@ public:
 
 namespace hiz { void start_stats(float seconds); }
 extern int ps_r4_hiz_cull;
+int ps_r4_ssfx_pos_skip = 1; // r4_rendertarget_phase_combine.cpp
+u32 g_scope3d_frame = 0; // the last frame a 3DSS scope part was drawn (r__dsgraph_render.cpp)
 extern int ps_r4_cull_freeze;
 // An integer the config doesn't keep (debug modes that must not stay on)
 class CCC_IntegerNotSaved : public CCC_Integer
@@ -2332,6 +2334,8 @@ void xrRender_initconsole()
 	CMD1(CCC_TreeBatchStats, "stat_tree_batches");
 	CMD1(CCC_HizStats, "stat_hiz");
 	CMD4(CCC_Integer, "r4_hiz_cull", &ps_r4_hiz_cull, 0, 1);
+	// SSS 24's position and heat upscale skipped on frames without night vision, heat vision or a 3DSS scope
+	CMD4(CCC_Integer, "r4_ssfx_pos_skip", &ps_r4_ssfx_pos_skip, 0, 1);
 	// The main view culled from where the camera was when turned on, drawn from where it is (showing culling)
 	CMD4(CCC_IntegerNotSaved, "r4_cull_freeze", &ps_r4_cull_freeze, 0, 1);
 	CMD1(CCC_SunCasterStats, "stat_sun_casters");

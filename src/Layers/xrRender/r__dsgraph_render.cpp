@@ -929,6 +929,10 @@ void CDSGraphManager::r_dsgraph_render_hud()
 #if defined(USE_DX11) //  Redotix99: for 3D Shader Based Scopes 		
 	if (scope_3D_fake_enabled)
 	{
+		// SSS 24's position upscale is skipped on frames without a 3DSS scope part (r4_ssfx_pos_skip)
+		extern u32 g_scope3d_frame;
+		if (!RGraph.mapScopeHUD.empty() || !RGraph.mapScopeCamAttached.empty())
+			g_scope3d_frame = Device.dwFrame;
 		RCache.set_RT(RImplementation.Target->rt_ssfx_temp->pRT, 3); // Render scope_3D to any buffer
 
 		initializer.SetHudMode();

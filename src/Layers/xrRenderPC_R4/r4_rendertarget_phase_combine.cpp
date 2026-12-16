@@ -748,9 +748,29 @@ void CRenderTarget::phase_combine()
         }
 
         // Upscale position buffer & heat buffer ( Compatibility for 3DSS, NV and HV )
+        // Read only by night vision, heat vision and the 3DSS reticles: skipped on frames with none of them
+        // (r4_ssfx_pos_skip). Its history then is old: the frame it resumes, the kept history is cleared so it
+        // takes the current positions at once (w = 1 marks it occluded), heat catching up within a few frames
         {
-            PIX_EVENT(SSFX_POS_UPSCALE);
-            phase_ssfx_upscale_pos();
+            extern u32 g_scope3d_frame;
+            extern int ps_r4_ssfx_pos_skip;
+            static bool s_pos_skipped = false;
+            const bool needed = !ps_r4_ssfx_pos_skip || ps_r2_nightvision > 0 || ps_r2_heatvision > 0 ||
+                g_scope3d_frame == Device.dwFrame || !RImplementation.GMBase.RGraph.mapScopeHUDFix.empty();
+            if (needed)
+            {
+                PIX_EVENT(SSFX_POS_UPSCALE);
+                if (s_pos_skipped)
+                {
+                    const FLOAT occluded[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+                    HW.pContext->ClearRenderTargetView(rt_upscaled_pos_pv->pRT, occluded);
+                    HW.pContext->ClearRenderTargetView(rt_upscaled_data_pv->pRT, occluded);
+                    s_pos_skipped = false;
+                }
+                phase_ssfx_upscale_pos();
+            }
+            else
+                s_pos_skipped = true;
         }
 
         if (scope_3D_fake_enabled)
