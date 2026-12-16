@@ -7,7 +7,6 @@
 
 #ifdef USE_DX11
 #include "../xrRenderPC_R4/r4_sun_receivers.h"
-#include "../xrRenderPC_R4/r4_sun_cache.h"
 extern Fvector3 ps_r4_sun_smap_scale;
 extern int ps_r4_sun_parallel_cull;
 
@@ -19,23 +18,6 @@ static u32 sun_smap_used(u32 cascade_ind)
 	return _min(smap_size, u32(iFloor(float(smap_size) * smap_scale)));
 }
 
-// A kept cascade (r4_sun_cache.h): the trees and bushes of the frame's frustum, drawn over the kept map's window every
-// frame, so their shadows sway; the kept map holds the other statics (and the trees too with
-// r4_sun_cascade_cache_trees: then none are captured). Leaves the graph on the frame's frustum
-static void capture_kept_trees(sun::cascade& cascade, CSector* sector, u32 cascade_ind, u32 cascade_count)
-{
-	if (!sun_cache::keeps_trees(cascade_ind, cascade_count))
-	{
-		cascade.GMCascade.i_static_filter = 2;
-		cascade.GMCascade.traverse(sector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
-		cascade.GMCascade.r_dsgraph_capture_static();
-		cascade.GMCascade.i_static_filter = 0;
-	}
-	// No sector (traverse returned early): the dynamic casters are still queried with the frame's frustum
-	cascade.GMCascade.i_vBase = cascade.cull_COP;
-	cascade.GMCascade.i_frustum = cascade.cull_frustum;
-	cascade.GMCascade.i_mXFORM = cascade.cull_xform;
-}
 #endif
 
 // render_sun_cascade in steps, for culling the cascades' static geometry in parallel (r4_sun_parallel_cull)
@@ -152,25 +134,6 @@ void CRender::render_sun_cascades()
 			xr_parallel_for(0u, count, [this, count](u32 i)
 			{
 				sun::cascade& cascade = m_sun_cascades[i];
-				if (cascade.cache_mode == sun_cache::m_window)
-				{
-					// Kept map: only the trees and bushes of the frame (they sway); the dynamic casters are queried
-					// with the frame's frustum too
-					capture_kept_trees(cascade, pOutdoorSector, i, count);
-					return;
-				}
-				if (cascade.cache_mode == sun_cache::m_refresh)
-				{
-					// The kept map's grown box without trees and bushes (or with them, r4_sun_cascade_cache_trees);
-					// the receivers of later frames are unknown: no caster culling. The frame's trees are captured once
-					// the kept map is drawn
-					cascade.GMCascade.i_sun_cascade = -1;
-					cascade.GMCascade.i_static_filter = sun_cache::keeps_trees(i, count) ? 0 : 1;
-					cascade.GMCascade.traverse(pOutdoorSector, sun_cache::big_frustum(i), cascade.cull_COP, sun_cache::big_xform(i));
-					cascade.GMCascade.r_dsgraph_capture_static();
-					cascade.GMCascade.i_static_filter = 0;
-					return;
-				}
 				cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
 				cascade.GMCascade.r_dsgraph_capture_static();
 			});
@@ -385,20 +348,6 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 
 			cascade.xform = cull_xform;
 
-#ifdef USE_DX11
-			// A far cascade kept between frames (r4_sun_cache.h): the window's transform draws and accumulates
-			{
-				Fmatrix window;
-				cascade.cache_mode = sun_cache::frame(cascade_ind, u32(m_sun_cascades.size()), cull_xform, sun_smap_used(cascade_ind),
-					map_size, dist + map_size, L_dir, window);
-				if (cascade.cache_mode != sun_cache::m_off)
-				{
-					cull_xform = window;
-					cascade.xform = window;
-				}
-			}
-#endif
-
 			s32 limit = o.smapsize - 1;
 			fuckingsun->X.D.minX = 0;
 			fuckingsun->X.D.maxX = limit;
@@ -424,30 +373,8 @@ void CRender::render_sun_cascade(u32 cascade_ind)
     {
         PROF_EVENT("Render Cascade: SMAP traverse", PROF_CAT(Rendering));
         phase = PHASE_SMAP;
-#ifdef USE_DX11
-        if (cascade.cache_mode != sun_cache::m_off)
-        {
-            if (cascade.cache_mode == sun_cache::m_refresh)
-            {
-                cascade.GMCascade.i_sun_cascade = -1;
-                cascade.GMCascade.i_static_filter = sun_cache::keeps_trees(cascade_ind, u32(m_sun_cascades.size())) ? 0 : 1;
-                cascade.GMCascade.traverse(pOutdoorSector, sun_cache::big_frustum(cascade_ind), cascade.cull_COP, sun_cache::big_xform(cascade_ind));
-                cascade.GMCascade.r_dsgraph_capture_static();
-                cascade.GMCascade.i_static_filter = 0;
-                cascade.GMCascade.i_vBase = cascade.cull_COP;
-                cascade.GMCascade.i_frustum = cascade.cull_frustum;
-                cascade.GMCascade.i_mXFORM = cascade.cull_xform;
-            }
-            else
-                capture_kept_trees(cascade, pOutdoorSector, cascade_ind, u32(m_sun_cascades.size()));
-            cascade.GMCascade.r_dsgraph_capture_dynamic();
-        }
-        else
-#endif
-        {
-            cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
-            cascade.GMCascade.r_dsgraph_capture(false, true);
-        }
+        cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
+        cascade.GMCascade.r_dsgraph_capture(false, true);
     }
 
     // Finalize & Cleanup
@@ -483,48 +410,6 @@ void CRender::render_sun_cascade(u32 cascade_ind)
         {
             bool bDeffered_Shadows = cascade.GMCascade.RGraph.mapStaticPasses[0][0].size() || cascade.GMCascade.RGraph.mapDynamicPasses[0][0].size();
             bool bForward_Shadows = cascade.GMCascade.RGraph.mapStaticPasses[1][0].size() || cascade.GMCascade.RGraph.mapDynamicPasses[1][0].size() || cascade.GMCascade.RGraph.mapStaticSorted.Sorted.size() || cascade.GMCascade.RGraph.mapDynamicSorted.Sorted.size();
-#ifdef USE_DX11
-            if (cascade.cache_mode != sun_cache::m_off)
-            {
-                // A kept cascade (r4_sun_cache.h): the statics into the kept map when it is refreshed, its window
-                // into the atlas, the dynamic casters and grass over it
-                if (cascade.cache_mode == sun_cache::m_refresh)
-                {
-                    dxPixEventWrapper refresh_event(L"SUN_SHADOWMAP_KEPT_REFRESH");
-                    sun_cache::begin_refresh(cascade_ind);
-                    RCache.set_xform_world(Fidentity);
-                    RCache.set_xform_view(Fidentity);
-                    RCache.set_xform_project(sun_cache::big_xform(cascade_ind));
-                    cascade.GMCascade.r_dsgraph_render_static(0);
-                    // The frame's trees and bushes, drawn over the window like on the other frames
-                    cascade.GMCascade.i_sun_cascade = cascade_ind < 3 ? int(cascade_ind) : -1;
-                    capture_kept_trees(cascade, pOutdoorSector, cascade_ind, u32(m_sun_cascades.size()));
-                }
-                // The map outside the cascade's corner (r4_sun_smap_scale) holds an earlier cascade's depth: cleared,
-                // so the far pass's pixels beyond the cascade read "lit" as with a full clear (the window copy writes
-                // its whole corner with depth test always, so the corner stays the same)
-                if (smap_used < smap_size)
-                    HW.pContext->ClearDepthStencilView(Target->rt_smap_depth->pZRT, D3D_CLEAR_DEPTH, 1.f, 0);
-                {
-                    dxPixEventWrapper e(L"SUN_KEPT_WINDOW");
-                    sun_cache::draw_window(cascade_ind, Target->rt_smap_depth->pZRT, smap_used);
-                }
-                Target->phase_smap_direct(fuckingsun, SE_SUN_FAR, false);
-                set_smap_viewport();
-                RCache.set_xform_world(Fidentity);
-                RCache.set_xform_view(Fidentity);
-                RCache.set_xform_project(fuckingsun->X.D.combine);
-                { dxPixEventWrapper e(L"SUN_KEPT_TREES"); cascade.GMCascade.r_dsgraph_render_static(0); }
-                { dxPixEventWrapper e(L"SUN_DYNAMIC"); cascade.GMCascade.r_dsgraph_render_dynamic(0); }
-                if (psDeviceFlags2.test(rsGrassShadow) && cascade_ind <= ps_ssfx_grass_shadows.x)
-                {
-                    Details->fade_distance = dm_fade * dm_fade * ps_ssfx_grass_shadows.y;
-                    Details->Render();
-                }
-                fuckingsun->X.D.transluent = FALSE;
-            }
-            else
-#endif
             if (bDeffered_Shadows || bForward_Shadows)
             {
 #if defined(USE_DX10) || defined(USE_DX11)

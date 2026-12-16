@@ -41,8 +41,6 @@ All on by default, same image.
 | `r4_sun_caster_cull` | 1 | sun shadow caster culling |
 | `r4_sun_parallel_cull` | 1 | sun cascades culled in parallel |
 | `r4_main_parallel_cull` | 1 on 12+ threads | main view culled in parallel |
-| `r4_sun_cascade_cache` | 2 | far sun shadows reused between frames (0 off, 1 farthest cascade, 2 both far ones) |
-| `r4_sun_cascade_cache_trees` | 2 | tree shadows kept in them too |
 | `r4_light_smap_keep` | 1 | lamp shadows reused while nothing moves near the lamp |
 | `r4_lights_parallel_query` | 1 | lamps found in parallel |
 | `r4_smap_order` | 2 | shadow map draw order |

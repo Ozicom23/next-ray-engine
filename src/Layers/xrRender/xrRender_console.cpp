@@ -851,20 +851,6 @@ public:
 };
 namespace sun_receivers { void start_stats(float seconds); }
 extern int ps_r4_sun_caster_cull;
-namespace sun_cache { void start_stats(float seconds); }
-extern int ps_r4_sun_cascade_cache;
-extern int ps_r4_sun_cascade_cache_trees; // r4_sun_cache.cpp
-extern float ps_r4_sun_cascade_cache_drift;
-class CCC_SunCacheStats : public IConsole_Command
-{
-public:
-	CCC_SunCacheStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args)
-	{
-		const float seconds = float(atof(args));
-		sun_cache::start_stats(seconds > 0.f ? _min(seconds, 60.f) : 5.f);
-	}
-};
 
 #include "../xrRenderPC_R4/r4_frame_pacing.h"
 extern int ps_r4_swap_wait;
@@ -2379,10 +2365,6 @@ void xrRender_initconsole()
 	// The main view culled from where the camera was when turned on, drawn from where it is (showing culling)
 	CMD4(CCC_IntegerNotSaved, "r4_cull_freeze", &ps_r4_cull_freeze, 0, 1);
 	CMD1(CCC_SunCasterStats, "stat_sun_casters");
-	CMD4(CCC_Integer, "r4_sun_cascade_cache", &ps_r4_sun_cascade_cache, 0, 2);
-	CMD4(CCC_Integer, "r4_sun_cascade_cache_trees", &ps_r4_sun_cascade_cache_trees, 0, 2);
-	CMD4(CCC_Float, "r4_sun_cascade_cache_drift", &ps_r4_sun_cascade_cache_drift, 0.1f, 4.f);
-	CMD1(CCC_SunCacheStats, "stat_sun_cache");
 	CMD4(CCC_Integer, "r4_swap_wait", &ps_r4_swap_wait, 0, 1);         // vid_restart
 	CMD4(CCC_Integer, "r4_frame_latency", &ps_r4_frame_latency, 1, 3); // vid_restart
 	CMD4(CCC_Integer, "r4_frame_jit", &ps_r4_frame_jit, 0, 1);
