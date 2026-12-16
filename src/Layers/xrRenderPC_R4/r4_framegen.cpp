@@ -258,11 +258,9 @@ void render_begin() { xefg::render_begin(); }
 void after_present() { xefg::after_present(); }
 void release() { xefg::release(); }
 
-// The presented image's format: the swap chain's (HDR output converts the SDR frame into it)
+// The presented image's format
 static DXGI_FORMAT present_format()
 {
-	if (HW.pDevice->HdrOutput())
-		return HW.pDevice->SwapChainFormat();
 	dx12::Texture2D* bb = HW.pDevice->BackBufferAlias();
 	return bb ? bb->m_format : DXGI_FORMAT_UNKNOWN;
 }
@@ -285,7 +283,7 @@ ID3DResource* hudless_target(u32 width, u32 height)
 	d.Format = format;
 	d.SampleDesc.Count = 1;
 	d.Usage = D3D11_USAGE_DEFAULT;
-	d.BindFlags = D3D11_BIND_SHADER_RESOURCE | (HW.pDevice->HdrOutput() ? D3D11_BIND_RENDER_TARGET : 0);
+	d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 	if (FAILED(HW.pDevice->CreateTexture2D(&d, nullptr, &tex)))
 		return nullptr;
 	tex->m_debug_name = "framegen_hudless";

@@ -31,20 +31,6 @@ Screen Space Shaders 24.
 | `r4_shader_precompile` | 1 | the level's shaders compiled ahead after a settings change |
 | `r__frame_time_smoothing` | 1 | smoother frame times |
 
-## HDR
-HDR10 output that keeps GAMMA's look. Video > Basic.
-
-| Command | Default | |
-|---|---|---|
-| `r4_hdr_output` | 0 | HDR on |
-| `r4_hdr_paper_white` | 200 | UI and SDR white brightness (nits) |
-| `r4_hdr_peak` | 1000 | display peak brightness (nits) |
-| `r4_hdr_scene` | 1 | bright lights, fire and flashes go above SDR white (DX12) |
-| `r4_hdr_highlights` | 1 | how far they go, 0..1 |
-| `r4_hdr_sky` | 3 | sky brightness, times SDR |
-
-Steam Deck OLED: turn HDR on in the Deck's display settings and add `DXVK_HDR=1` to the launch options.
-
 ## Performance
 All on by default, same image.
 

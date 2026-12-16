@@ -2179,38 +2179,7 @@ HRESULT Device::AttachSwapChain(IDXGISwapChain1* swap_chain)
 	DXGI_SWAP_CHAIN_DESC1 sd = {};
 	swap_chain->GetDesc1(&sd);
 	d.swap_chain_format = sd.Format;
-	// HDR output: the renderer sees an SDR back buffer, sdr_target
-	if (d.hdr_output)
-	{
-		D3D11_TEXTURE2D_DESC td = {};
-		td.Width = sd.Width;
-		td.Height = sd.Height;
-		td.MipLevels = 1;
-		td.ArraySize = 1;
-		td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-		td.SampleDesc.Count = 1;
-		td.Usage = D3D11_USAGE_DEFAULT;
-		td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-		if (sd.Format != DXGI_FORMAT_R10G10B10A2_UNORM || !d.CreateHdrPipeline(m_device) ||
-		    FAILED(CreateTexture2D(&td, nullptr, &d.sdr_target)) || FAILED(CreateTexture2D(&td, nullptr, &d.hdr_preui)))
-		{
-			Msg("! D3D12: HDR output unavailable, SDR");
-			d.hdr_output = false; // the 10-bit buffers take the SDR frame as it is
-			if (d.sdr_target)
-				d.sdr_target->Release();
-			d.sdr_target = nullptr;
-		}
-		else
-		{
-			d.sdr_target->m_debug_name = "hdr_output_sdr";
-			d.hdr_preui->m_debug_name = "hdr_output_pre_ui";
-			d.sdr_rtv_slot = d.rtv_pool.Alloc(&d.sdr_rtv);
-			m_device->CreateRenderTargetView(d.sdr_target->m_resource, nullptr, d.sdr_rtv);
-			Msg("* D3D12: HDR output, the frame drawn in SDR and converted to HDR10 at Present");
-		}
-	}
-	const DXGI_FORMAT seen_format = d.sdr_target ? DXGI_FORMAT_R8G8B8A8_UNORM : sd.Format;
-	d.back_buffer_format = seen_format;
+	d.back_buffer_format = sd.Format;
 	for (UINT i = 0; i < sd.BufferCount; ++i)
 	{
 		ID3D12Resource* res = nullptr;
@@ -2246,9 +2215,9 @@ HRESULT Device::AttachSwapChain(IDXGISwapChain1* swap_chain)
 			}
 			Texture2D* a = d.back_buffer_alias;
 			a->m_desc = t->m_desc;
-			a->m_desc.Format = seen_format;
+			a->m_desc.Format = sd.Format;
 			FillTextureResource(a, D3D11_RESOURCE_DIMENSION_TEXTURE2D, D3D11_USAGE_DEFAULT, D3D11_BIND_RENDER_TARGET, 0, 0,
-			                    seen_format, sd.Width, sd.Height, 1, 1, 1, 0);
+			                    sd.Format, sd.Width, sd.Height, 1, 1, 1, 0);
 		}
 
 		D3D12_CPU_DESCRIPTOR_HANDLE h;
@@ -2259,211 +2228,7 @@ HRESULT Device::AttachSwapChain(IDXGISwapChain1* swap_chain)
 	return S_OK;
 }
 
-// The conversion: the SDR frame as an SDR display shows it (gamma 2.2), SDR white at hdr_params[0] nits, Rec.709 to
-// Rec.2020, PQ. Highlights toward the peak (hdr_params[1] nits):
-// - scene highlights (hdr_params[6], a scene map this frame): the scene's brightness s in blend_soft's terms (GAMMA's
-//   combine_2 shows s / (1 + s) before its grading). Up to the knee (hdr_params[5]) the HDR curve is that one, above
-//   it blends into s / (1 + s / peak's ratio), which reaches the peak where SDR reaches white; the pixel's colour, as
-//   graded, scaled by the curves' ratio, by hdr_params[4] (0: none). The sky (its textures hold nothing above white)
-//   at hdr_params[7] times its SDR brightness, a dark sky left as it is. Only where the frame is as it was before the
-//   UI (the UI stays at SDR white)
-// - otherwise the frame's own brightness above mid-grey raised by hdr_params[2] (0: none, 1: SDR white at the peak)
-// hdr_params[3], the right half against the left as it is: 1 the raise, 2 red where highlights are raised (blue: the
-// sky), 3 everything at the peak's ratio (does brighter output show at all)
-bool Device::Impl::CreateHdrPipeline(ID3D12Device* d3d)
-{
-	if (hdr_pipeline)
-		return true;
-	static const char kShader[] = R"(
-Texture2D<float4> sdr : register(t0);
-Texture2D<float4> pre_ui : register(t1);
-Texture2D<float2> scene : register(t2);
-cbuffer P : register(b0)
-{
-	float paper_white; float peak; float expand; float split; float highlights; float knee; float scene_on; float sky;
-};
-float4 vs(uint id : SV_VertexID) : SV_Position
-{
-	float2 uv = float2((id << 1) & 2, id & 2);
-	return float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
-}
-float3 pq(float3 nits)
-{
-	const float m1 = 0.1593017578125, m2 = 78.84375, c1 = 0.8359375, c2 = 18.8515625, c3 = 18.6875;
-	float3 y = pow(saturate(nits / 10000.0), m1);
-	return pow((c1 + c2 * y) / (1.0 + c3 * y), m2);
-}
-float hdr_curve(float s, float k, float g)
-{
-	const float y = s / (1.0 + s);
-	return lerp(y, s / (1.0 + s / g), smoothstep(k, 1.0, y));
-}
-float4 ps(float4 pos : SV_Position) : SV_Target
-{
-	const float3 c0 = sdr.Load(int3(pos.xy, 0)).rgb;
-	float3 c = pow(saturate(c0), 2.2);
-	float w, h;
-	sdr.GetDimensions(w, h);
-	const bool left = split > 0.5 && pos.x < w * 0.5;
-	if (split > 0.5 && abs(pos.x - w * 0.5) < 1.0)
-		return float4(pq(float3(1, 1, 1) * paper_white), 1);
-	const float gain = max(peak / paper_white, 1.0);
-	const float lum = dot(c, float3(0.2126, 0.7152, 0.0722));
-	float raise = 1.0, raise_sky = 1.0;
-	if (scene_on > 0.5)
-	{
-		const float3 d = abs(c0 - pre_ui.Load(int3(pos.xy, 0)).rgb);
-		if (max(d.r, max(d.g, d.b)) < 0.5 / 255.0 && gain > 1.0)
-		{
-			// The map is at the scene's resolution and jittered (TAA, upscaler): what is raised is decided from what
-			// is stable, the final pixel. Its brightness: the map's (filtered) but no more than the pixel's own SDR
-			// brightness gives (a dark pixel next to a bright one is not raised, wherever the jitter puts the edge);
-			// the sky: the map's mask over 4x4 texels (a soft edge), on pixels bright enough to be sky
-			float sw, sh;
-			scene.GetDimensions(sw, sh);
-			const float2 p = pos.xy * float2(sw / w, sh / h) - 0.5;
-			const int2 i = int2(floor(p));
-			const float2 f = p - i;
-			const int2 m = int2(sw, sh) - 1;
-			const float s00 = scene.Load(int3(clamp(i, 0, m), 0)).x, s10 = scene.Load(int3(clamp(i + int2(1, 0), 0, m), 0)).x;
-			const float s01 = scene.Load(int3(clamp(i + int2(0, 1), 0, m), 0)).x, s11 = scene.Load(int3(clamp(i + 1, 0, m), 0)).x;
-			const float s_map = max(0.0, lerp(lerp(s00, s10, f.x), lerp(s01, s11, f.x), f.y));
-			const float s = min(s_map, lum / max(1.0 - lum, 0.001));
-			float sky_mask = 0.0;
-			[unroll] for (int ky = -1; ky <= 2; ++ky)
-				[unroll] for (int kx = -1; kx <= 2; ++kx)
-					sky_mask += scene.Load(int3(clamp(i + int2(kx, ky), 0, m), 0)).y;
-			sky_mask *= 1.0 / 16.0;
-			const float y = s / (1.0 + s);
-			if (y > knee)
-				raise = hdr_curve(s, knee, gain) / y;
-			raise = lerp(1.0, raise, highlights);
-			raise_sky = lerp(1.0, min(sky, gain), sky_mask * smoothstep(0.1, 0.3, lum));
-		}
-	}
-	else
-	{
-		// Inverse tone mapping: luminance above mid-grey scaled up smoothly, SDR white reaching the peak at expand 1
-		const float t = saturate((lum - 0.18) / (1.0 - 0.18));
-		raise = lerp(1.0, gain, expand * pow(t, 1.25));
-	}
-	if (!left)
-	{
-		if (split > 2.5)
-			c *= gain;
-		else if (split > 1.5)
-			c = lerp(lerp(c, float3(0, 0, 1), saturate((raise_sky - 1.0) * 2.0)), float3(1, 0, 0), saturate((raise - 1.0) * 4.0));
-		else
-			c *= max(raise, raise_sky);
-	}
-	c = mul(float3x3(0.6274040, 0.3292820, 0.0433136, 0.0690970, 0.9195400, 0.0113612, 0.0163916, 0.0880132, 0.8955950), c);
-	return float4(pq(c * paper_white), 1);
-}
-)";
-	ID3DBlob* vs = nullptr;
-	ID3DBlob* ps = nullptr;
-	ID3DBlob* err = nullptr;
-	HRESULT hr = D3DCompile(kShader, sizeof(kShader) - 1, "hdr_output", nullptr, nullptr, "vs", "vs_5_0", 0, 0, &vs, &err);
-	if (SUCCEEDED(hr))
-		hr = D3DCompile(kShader, sizeof(kShader) - 1, "hdr_output", nullptr, nullptr, "ps", "ps_5_0", 0, 0, &ps, &err);
-	if (FAILED(hr))
-	{
-		Msg("! D3D12: HDR output shader: %s", err ? static_cast<const char*>(err->GetBufferPointer()) : "?");
-		if (err)
-			err->Release();
-		if (vs)
-			vs->Release();
-		return false;
-	}
-
-	// The SDR frame (t0), the frame before the UI (t1), the scene's brightness (t2), the parameters (b0, root constants)
-	D3D12_DESCRIPTOR_RANGE range = {};
-	range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-	range.NumDescriptors = 3;
-	D3D12_ROOT_PARAMETER params[2] = {};
-	params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-	params[0].DescriptorTable.NumDescriptorRanges = 1;
-	params[0].DescriptorTable.pDescriptorRanges = &range;
-	params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-	params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-	params[1].Constants.Num32BitValues = 8;
-	params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-	D3D12_ROOT_SIGNATURE_DESC rd = {};
-	rd.NumParameters = 2;
-	rd.pParameters = params;
-	ID3DBlob* blob = nullptr;
-	hr = serialize_root_signature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &err);
-	if (SUCCEEDED(hr))
-	{
-		hr = d3d->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&hdr_signature));
-		blob->Release();
-	}
-	if (SUCCEEDED(hr))
-	{
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC pd = {};
-		pd.pRootSignature = hdr_signature;
-		pd.VS = { vs->GetBufferPointer(), vs->GetBufferSize() };
-		pd.PS = { ps->GetBufferPointer(), ps->GetBufferSize() };
-		pd.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-		pd.SampleMask = UINT_MAX;
-		pd.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-		pd.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-		pd.RasterizerState.DepthClipEnable = TRUE;
-		pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		pd.NumRenderTargets = 1;
-		pd.RTVFormats[0] = DXGI_FORMAT_R10G10B10A2_UNORM;
-		pd.SampleDesc.Count = 1;
-		hr = d3d->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&hdr_pipeline));
-	}
-	if (err)
-		err->Release();
-	vs->Release();
-	ps->Release();
-	if (FAILED(hr))
-	{
-		Msg("! D3D12: HDR output pipeline: 0x%08x", hr);
-		if (hdr_signature)
-			hdr_signature->Release();
-		hdr_signature = nullptr;
-		return false;
-	}
-	return true;
-}
-
-void Device::SetHdrOutput(bool on) { m_impl->hdr_output = on; }
-bool Device::HdrOutput() const { return m_impl->hdr_output && m_impl->sdr_target; }
 DXGI_FORMAT Device::SwapChainFormat() const { return m_impl->swap_chain_format; }
-
-void Device::SetHdrParams(float paper_white, float peak, float expand, int split, float highlights, float knee, float sky)
-{
-	float* p = m_impl->hdr_params;
-	p[0] = paper_white;
-	p[1] = peak;
-	p[2] = expand;
-	p[3] = float(split);
-	p[4] = highlights;
-	p[5] = knee;
-	p[7] = sky;
-}
-
-Texture2D* Device::HdrPreUiTarget() { return m_impl->hdr_output ? m_impl->hdr_preui : nullptr; }
-
-D3D12_CPU_DESCRIPTOR_HANDLE Device::HdrTargetRTV(Resource* target)
-{
-	Impl& d = *m_impl;
-	std::lock_guard<std::mutex> lock(d.hdr_lock);
-	auto it = d.hdr_rtvs.find(target->m_resource);
-	if (it != d.hdr_rtvs.end())
-		return it->second.second;
-	D3D12_CPU_DESCRIPTOR_HANDLE h;
-	const UINT slot = d.rtv_pool.Alloc(&h);
-	D3D12_RENDER_TARGET_VIEW_DESC rd = {};
-	rd.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-	rd.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-	m_device->CreateRenderTargetView(target->m_resource, &rd, h);
-	d.hdr_rtvs[target->m_resource] = { slot, h };
-	return h;
-}
 
 void Device::ReleaseBackBuffers()
 {
@@ -2486,20 +2251,6 @@ void Device::ReleaseBackBuffers()
 		d.rtv_pool.Free(slot);
 	d.back_buffer_rtv_slots.clear();
 	d.back_buffer_rtv.clear();
-	if (d.sdr_target)
-	{
-		d.sdr_target->Release();
-		d.sdr_target = nullptr;
-		d.rtv_pool.Free(d.sdr_rtv_slot);
-	}
-	if (d.hdr_preui)
-	{
-		d.hdr_preui->Release();
-		d.hdr_preui = nullptr;
-	}
-	for (auto& r : d.hdr_rtvs)
-		d.rtv_pool.Free(r.second.first);
-	d.hdr_rtvs.clear();
 	if (d.swap_chain)
 	{
 		d.swap_chain->Release();
@@ -2510,15 +2261,11 @@ void Device::ReleaseBackBuffers()
 
 Texture2D* Device::CurrentBackBuffer()
 {
-	if (m_impl->sdr_target)
-		return m_impl->sdr_target;
 	return SwapChainBuffer(nullptr);
 }
 
 D3D12_CPU_DESCRIPTOR_HANDLE Device::CurrentBackBufferRTV()
 {
-	if (m_impl->sdr_target)
-		return m_impl->sdr_rtv;
 	D3D12_CPU_DESCRIPTOR_HANDLE h = { 0 };
 	SwapChainBuffer(&h);
 	return h;

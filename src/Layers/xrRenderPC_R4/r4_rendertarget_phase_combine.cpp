@@ -915,13 +915,6 @@ void CRenderTarget::phase_combine()
 	RCache.set_CullMode(CULL_NONE);
 	RCache.set_Stencil(FALSE);
 
-	// HDR output's scene highlights: combine_2 also writes the scene's brightness, when its shader is neXt-Ray's patch
-	// of the known version (the one with that output) and not the edge AA variant
-	const bool hdr_scene = RImplementation.o.nextray_hdr_scene && !ps_r2_ls_flags.test(R2FLAG_AA) &&
-		shader_patches::in_use().count("r3\\combine_2_naa.ps");
-	if (hdr_scene)
-		RCache.set_RT(rt_nextray_hdr_scene->pRT, 1);
-
 	if (1)
 	{
 		PIX_EVENT_C(combine_2, dx10_marker_combine);
@@ -1028,8 +1021,6 @@ void CRenderTarget::phase_combine()
 		RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 	}
 	RCache.set_Stencil(FALSE);
-	if (hdr_scene)
-		RCache.set_RT(NULL, 1); // the flares that follow write the color only
 
 	if (RImplementation.o.dx11_hdr10) {
 		// TODO: we should be able to avoid a copy if both are enabled
@@ -1066,19 +1057,6 @@ void CRenderTarget::phase_combine()
 	}
 
 #ifdef USE_DX12
-	// HDR output's scene highlights: the frame before the UI kept, Present raises the pixels the UI leaves as they are
-	if (hdr_scene)
-	{
-		if (dx12::Texture2D* pre_ui = HW.pDevice->HdrPreUiTarget())
-		{
-			PIX_EVENT(hdr_scene_pre_ui);
-			HW.pContext->CopyResource(pre_ui, HW.pDevice->BackBufferAlias());
-			HW.pContext->SetHdrScene(rt_nextray_hdr_scene->pSurface);
-		}
-	}
-#endif
-
-#ifdef USE_DX12
 	// FSR frame generation: the image before the UI (the UI is told apart by comparing with the presented one) and
 	// this frame's interpolation inputs
 	if (framegen::g_pending_ready)
@@ -1092,10 +1070,7 @@ void CRenderTarget::phase_combine()
 		if (f.hudless)
 		{
 			PIX_EVENT(framegen_prepare);
-			if (HW.pDevice->HdrOutput())
-				HW.pContext->ConvertOutput(f.hudless); // as Present converts the frame
-			else
-				HW.pContext->CopyResource(f.hudless, bb);
+			HW.pContext->CopyResource(f.hudless, bb);
 			framegen::frame(f);
 		}
 	}
