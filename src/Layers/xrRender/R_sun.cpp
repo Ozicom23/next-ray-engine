@@ -8,7 +8,6 @@
 #ifdef USE_DX11
 #include "../xrRenderPC_R4/r4_sun_receivers.h"
 #include "../xrRenderPC_R4/r4_sun_cache.h"
-#include "../xrRenderPC_R4/r4_vrs.h"
 extern Fvector3 ps_r4_sun_smap_scale;
 extern int ps_r4_sun_parallel_cull;
 
@@ -580,9 +579,6 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 	PIX_EVENT(SE_SUN_NEAR);
 #endif
 
-#ifdef USE_DX12
-	vrs::begin();
-#endif
 	if (cascade_ind == 0)
 		Target->accum_direct_cascade(SE_SUN_NEAR, cascade.xform, cascade.xform,
 		                             cascade.bias);
@@ -592,9 +588,6 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 	else
 		Target->accum_direct_cascade(SE_SUN_FAR, cascade.xform,
 		                             m_sun_cascades[cascade_ind - 1].xform, cascade.bias);
-#ifdef USE_DX12
-	vrs::end();
-#endif
 
 #ifdef USE_DX11
 	Target->m_sun_smap_scale = 1.f;

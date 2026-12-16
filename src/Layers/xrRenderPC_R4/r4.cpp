@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "r4_vrs.h"
 #include "../xrRender/shader_patches.h"
 #include "r4.h"
 #include "../xrRender/fbasicvisual.h"
@@ -642,9 +641,6 @@ void CRender::destroy()
 	shader_precompile::stop();
 	tex_streaming::clear();
 	hiz::destroy();
-#ifdef USE_DX12
-	vrs::release();
-#endif
 	light_smap_keep::destroy();
 	sun_cache::destroy();
 	m_bMakeAsyncSS = false;

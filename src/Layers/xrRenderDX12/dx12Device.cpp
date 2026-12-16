@@ -988,14 +988,6 @@ Device* Device::Create(IDXGIAdapter1* adapter, bool debug_layer)
 
 	d.serialize_root_signature = D3D12SerializeRootSignature;
 
-	{
-		D3D12_FEATURE_DATA_D3D12_OPTIONS6 o6 = {};
-		if (SUCCEEDED(d3d->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS6, &o6, sizeof(o6))) &&
-		    o6.VariableShadingRateTier >= D3D12_VARIABLE_SHADING_RATE_TIER_2)
-			device->m_vrs_tile = o6.ShadingRateImageTileSize;
-		Msg("* D3D12: variable rate shading %s", device->m_vrs_tile ? make_string("tier 2, %u px tiles", device->m_vrs_tile).c_str() :
-		    "with an image unsupported");
-	}
 
 	// Initial upload list
 	for (UINT i = 0; i < kFrames + 1; ++i)

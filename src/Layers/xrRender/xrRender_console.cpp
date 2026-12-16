@@ -879,7 +879,6 @@ public:
 };
 
 #include "../xrRenderPC_R4/r4_frame_pacing.h"
-#include "../xrRenderPC_R4/r4_vrs.h"
 extern int ps_r4_swap_wait;
 extern int ps_r4_frame_latency;
 extern int ps_r4_frame_jit;
@@ -2171,9 +2170,6 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r__dx12_gpu_pacing", &ps_r__dx12_gpu_pacing, 0, 1);
 	CMD3(CCC_Token, "r4_framegen", &ps_r4_framegen, framegen_token); // off, AMD FSR or Intel XeSS, vid_restart; needs an upscaler on
 	CMD4(CCC_Integer, "r4_framegen_async", &ps_r4_framegen_async, 0, 1); // FSR's interpolation on the swap chain's compute queue
-	CMD4(CCC_Integer, "r4_vrs", &ps_r4_vrs, 0, 1); // variable rate shading (r4_vrs.h)
-	CMD4(CCC_Float, "r4_vrs_threshold", &ps_r4_vrs_threshold, 0.f, 0.5f);
-	CMD4(CCC_IntegerNotSaved, "r4_vrs_debug", &ps_r4_vrs_debug, 0, 1);
 	CMD4(CCC_Integer, "r4_xefg_ui", &ps_r4_xefg_ui, 0, 1); // XeSS frame generation: UI composited (1) or interpolated, vid_restart
 #endif
 

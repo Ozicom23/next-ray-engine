@@ -74,9 +74,6 @@ struct Context::Impl : public Context::NativeRecorder
 	ID3D12Device* d3d = nullptr;
 
 	ID3D12GraphicsCommandList* list = nullptr;
-	ID3D12GraphicsCommandList5* list5 = nullptr; // variable rate shading (tier 2 only)
-	Resource* vrs_image = nullptr; // SetShadingRateImage
-	bool vrs_dirty = true, vrs_applied = true;
 	ID3D12CommandAllocator* allocator[kFrames] = {};
 	u64 frame_fence[kFrames] = {};
 	UINT frame_index = 0;
@@ -263,7 +260,7 @@ struct Context::Impl : public Context::NativeRecorder
 			out += make_string(" vb=%u/%u", vb_stride[0], vb_offset[0]);
 		if (layout)
 			out += make_string(" il=%u", UINT(layout->m_elements.size()));
-		// Fixed-function state: z<enable><func> s<stencil> wm<write mask> sc<scissor>, and the shading rate image
+		// Fixed-function state: z<enable><func> s<stencil> wm<write mask> sc<scissor>
 		if (depth)
 			out += make_string(" z%d%d s%d", depth->m_desc.DepthEnable, int(depth->m_desc.DepthFunc), depth->m_desc.StencilEnable);
 		if (depth && depth->m_desc.StencilEnable)
@@ -274,8 +271,6 @@ struct Context::Impl : public Context::NativeRecorder
 			out += make_string(" wm%x", blend->m_desc.RenderTarget[0].RenderTargetWriteMask);
 		if (raster && raster->m_desc.ScissorEnable)
 			out += " sc";
-		if (vrs_applied || vrs_image)
-			out += make_string(" vrs%d%d", vrs_applied ? 1 : 0, vrs_image ? 1 : 0);
 		TraceStage(out, StageVS, "VS");
 		TraceStage(out, StageGS, "GS");
 		TraceStage(out, StagePS, "PS");
@@ -315,7 +310,6 @@ struct Context::Impl : public Context::NativeRecorder
 		vb_applied_valid = false;
 		ib_applied_valid = false;
 		rt_dirty = vp_dirty = sc_dirty = topo_dirty = ref_dirty = factor_dirty = true;
-		vrs_dirty = vrs_applied = true;
 	}
 
 	//---------------------------------------------------------------------------------------------------------------
@@ -841,8 +835,6 @@ struct Context::Impl : public Context::NativeRecorder
 			}
 			for (UINT s = StageVS; s <= StagePS; ++s)
 				PrepareStageViews(s, outputs, output_res, output_count);
-			if (vrs_image && list5)
-				RequireWhole(vrs_image, D3D12_RESOURCE_STATE_SHADING_RATE_SOURCE);
 			// Static vertex and index buffers stay in their read state from creation on
 			FlushBarriers();
 
@@ -969,16 +961,6 @@ struct Context::Impl : public Context::NativeRecorder
 				rt_dirty = false;
 			}
 		}
-		if (vrs_dirty && list5 && (vrs_image || vrs_applied))
-		{
-			// The image's rate as it is (the per-draw and per-primitive rates stay 1x1)
-			static const D3D12_SHADING_RATE_COMBINER image[2] = { D3D12_SHADING_RATE_COMBINER_PASSTHROUGH,
-			                                                      D3D12_SHADING_RATE_COMBINER_OVERRIDE };
-			list5->RSSetShadingRate(D3D12_SHADING_RATE_1X1, vrs_image ? image : nullptr);
-			list5->RSSetShadingRateImage(vrs_image ? vrs_image->m_resource : nullptr);
-			vrs_applied = vrs_image != nullptr;
-		}
-		vrs_dirty = false;
 		if (vp_dirty)
 		{
 			if (viewport_count)
@@ -1841,8 +1823,6 @@ Context::Context(Device* device)
 		d3d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.allocator[i]));
 	d3d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.allocator[0], nullptr, IID_PPV_ARGS(&c.list));
 	c.list->SetName(L"xr frame");
-	if (device->ShadingRateTileSize())
-		c.list->QueryInterface(IID_PPV_ARGS(&c.list5));
 
 	D3D12_DESCRIPTOR_HEAP_DESC hd = {};
 	hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
@@ -1932,8 +1912,6 @@ Context::~Context()
 	c.dev->rtv_pool.Free(c.null_rtv_slot);
 	c.list->Close();
 	m_front->upload.Destroy();
-	if (c.list5)
-		c.list5->Release();
 	c.list->Release();
 	for (ID3D12CommandAllocator* a : c.allocator)
 		if (a)
@@ -3385,19 +3363,6 @@ void Context::SetHdrScene(Resource* scene)
 		c.SetHdrScene(scene);
 		if (scene)
 			scene->Release();
-	});
-}
-
-void Context::SetShadingRateImage(Resource* image)
-{
-	if (!m_impl->list5 && image)
-		return;
-	m_front->Emit([image](Impl& c) {
-		if (c.vrs_image != image)
-		{
-			c.vrs_image = image;
-			c.vrs_dirty = true;
-		}
 	});
 }
 

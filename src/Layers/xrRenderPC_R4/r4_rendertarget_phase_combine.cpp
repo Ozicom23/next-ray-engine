@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "r4_vrs.h"
 #include "../xrRender/shader_patches.h"
 #include "../../xrEngine/igame_persistent.h"
 #include "../../xrEngine/environment.h"
@@ -1055,11 +1054,6 @@ void CRenderTarget::phase_combine()
 	}
 
 	phase_bus(ShaderBus::stage_post);
-
-#ifdef USE_DX12
-	// Variable rate shading: the next frame's shading rates from this frame (r4_vrs)
-	vrs::build(this);
-#endif
 
 	// Upscaler (DLSS / FSR): upscale rt_Color to output resolution, everything after this runs at output resolution
 	phase_upscale();

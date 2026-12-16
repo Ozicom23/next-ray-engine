@@ -436,9 +436,6 @@ public:
 	Texture2D* HdrPreUiTarget();
 	DXGI_FORMAT SwapChainFormat() const;
 
-	// Variable rate shading with a shading rate image (tier 2): its tile size in pixels, 0 without
-	UINT ShadingRateTileSize() const { return m_vrs_tile; }
-	UINT m_vrs_tile = 0;
 	D3D12_CPU_DESCRIPTOR_HANDLE HdrTargetRTV(Resource* target); // a conversion target's view (Context::ConvertOutput)
 
 	// Pipeline cache on disk: the pipelines created in earlier runs are created again on a background thread, the new
@@ -611,9 +608,6 @@ public:
 	// conversions that follow, the frame copied into Device::HdrPreUiTarget before. Forgotten at Present: frames
 	// without a scene (menus) are converted as SDR
 	void SetHdrScene(Resource* scene);
-	// Variable rate shading: the draws that follow take their shading rate from image (R8_UINT, a D3D12_SHADING_RATE per
-	// tile, Device::ShadingRateTileSize pixels each), null: full rate again
-	void SetShadingRateImage(Resource* image);
 	ID3D12DescriptorHeap* ShaderVisibleHeap() const;
 	// Signals a fence on the queue right after the next submission of the frame's commands (frame pacing: the GPU
 	// reached the end of the frame)
