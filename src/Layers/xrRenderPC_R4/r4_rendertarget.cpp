@@ -385,6 +385,15 @@ CRenderTarget::CRenderTarget()
 
 	RImplementation.upscale_sss = false;
 	Device.External_Upscale_Width = Device.External_Upscale_Height = 0;
+	// The device set SSS 24's render size at the reset from the previous renderer's upscaler (External_Upscale_*): with
+	// ours off now (r4_upscaler or the SSS menu switched it off) the scene rendered at that smaller size into full size
+	// targets, a broken picture until the next restart (NVIDIA PC, DLSS -> off). Full size unless an upscaler sets it
+	if (ps_ssfx_upscaler <= 0)
+	{
+		Device.Real_Width = Device.Target_Width;
+		Device.Real_Height = Device.Target_Height;
+		Device.Current_RenderScale = 1.f;
+	}
 	// Only in Screen Space Shaders 24's upscaling step, and not while SSS 24's own upscaler (ssfx_upscaler) is on
 	if (m_upscaler && (!RImplementation.o.ssfx_core || RImplementation.o.dx10_msaa || ps_ssfx_upscaler > 0))
 	{
