@@ -1651,6 +1651,71 @@ public:
 
 #endif
 
+#ifdef USE_DX12
+// DX12: Screen Space Shaders 24's upscaler settings (its MCM menu, ssfx_upscalers.script) drive our upscaler, which
+// fills SSS 24's upscaling step there (SSS's own FSR 3 and Streamline DLSS code is DX11 only). Same names and values
+// as on DX11; a change restarts the device like our own menu does. XeSS (not in SSS's menu) stays reachable through
+// r4_upscaler: SSS's "off" leaves it on.
+static void ssfx_dx12_apply(u32& target, u32 value, bool restart)
+{
+	if (target == value)
+		return;
+	target = value;
+	if (restart && HW.pDevice)
+		Console->Execute("vid_restart");
+}
+
+class CCC_SsfxUpscalerDX12 : public CCC_Token
+{
+public:
+	CCC_SsfxUpscalerDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
+	virtual void Execute(LPCSTR args)
+	{
+		CCC_Token::Execute(args);
+		const u32 ours = *value == 1 ? 2 /* fsr */ : *value == 2 ? 1 /* dlss */ : 0;
+		if (ours == 0 && ps_r4_upscaler == 3 /* xess */)
+			return;
+		ssfx_dx12_apply(ps_r4_upscaler, ours, true);
+	}
+};
+
+class CCC_SsfxUpscalerResDX12 : public CCC_Token
+{
+public:
+	CCC_SsfxUpscalerResDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
+	virtual void Execute(LPCSTR args)
+	{
+		CCC_Token::Execute(args);
+		// SSS: 0 native, 2 quality, 3 balanced, 4 performance, 5 ultra performance; ours: 4 native .. 0 ultra performance
+		const u32 ours = *value == 0 ? 4 : *value == 2 ? 3 : *value == 3 ? 2 : *value == 4 ? 1 : 0;
+		ssfx_dx12_apply(ps_r4_upscaler_quality, ours, ps_r4_upscaler != 0);
+	}
+};
+
+class CCC_SsfxDlssPresetDX12 : public CCC_Token
+{
+public:
+	CCC_SsfxDlssPresetDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
+	virtual void Execute(LPCSTR args)
+	{
+		CCC_Token::Execute(args);
+		const u32 ours = (*value >= 10 && *value <= 13) ? *value : 0; // preset F isn't one of ours: the default
+		ssfx_dx12_apply(ps_r4_dlss_preset, ours, ps_r4_upscaler == 1);
+	}
+};
+
+class CCC_SsfxSharpDX12 : public CCC_Float
+{
+public:
+	CCC_SsfxSharpDX12(LPCSTR N, float* V) : CCC_Float(N, V, 0.f, 2.f) {}
+	virtual void Execute(LPCSTR args)
+	{
+		CCC_Float::Execute(args);
+		ps_r4_fsr_sharpness = _min(*value * 0.5f, 1.f); // SSS 0..2 (default 0.5), FSR's RCAS 0..1
+	}
+};
+#endif
+
 #if RENDER!=R_R1
 #include "r__pixel_calculator.h"
 
@@ -2513,6 +2578,12 @@ void xrRender_initconsole()
     CMD3(CCC_Upscaler_Qual, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
     CMD3(CCC_Upscaling_Mode, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
     CMD4(CCC_Float, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp, 0.0f, 2.0f);
+    CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
+#elif defined(USE_DX12)
+    CMD3(CCC_SsfxUpscalerDX12, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
+    CMD3(CCC_SsfxUpscalerResDX12, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
+    CMD3(CCC_SsfxDlssPresetDX12, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
+    CMD1(CCC_SsfxSharpDX12, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp);
     CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
 #endif
 

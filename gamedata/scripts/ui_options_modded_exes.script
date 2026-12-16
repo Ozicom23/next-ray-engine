@@ -444,8 +444,14 @@ function on_xml_read()
 						basic_idx = i
 					end
 				end
+				-- DX12 with Screen Space Shaders 24: its MCM menu (Upscalers) drives our upscaler there, ours would be a
+				-- second switch for the same thing
+				local sss_menu = get_console():get_string("r__dx12_threaded") and getFS():exist("$game_scripts$", "ssfx_upscalers.script")
+				local by_sss = {upscaler = true, upscaler_quality = true, dlss_preset = true, fsr_sharpness = true}
 				for _, row in ipairs(rows) do
-					if in_basic[row.id] then
+					if sss_menu and by_sss[row.id] then
+						-- left out
+					elseif in_basic[row.id] then
 						table.insert(basic.gr, basic_idx, row)
 						basic_idx = basic_idx + 1
 					else
