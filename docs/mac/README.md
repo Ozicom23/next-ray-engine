@@ -92,12 +92,16 @@ cd ~/Games/gamma
 mkdir -p backup-before-nextray/bin
 mv anomaly/bin/AnomalyDX11AVX.exe backup-before-nextray/bin/
 mv anomaly/gamedata backup-before-nextray/
-curl -fLO https://github.com/Ozicom23/next-ray-engine/releases/download/v0.2.5/neXt-Ray-0.2.5.zip
-unzip -o neXt-Ray-0.2.5.zip -d anomaly
+curl -fLO https://github.com/Ozicom23/next-ray-engine/releases/download/v0.3.0/neXt-Ray-0.3.0.zip
+unzip -o neXt-Ray-0.3.0.zip -d anomaly
 ```
 
 The `gamedata` folder is moved into the backup because it holds GAMMA's engine scripts and shaders as loose files,
 and loose files take priority over neXt-Ray's.
+
+neXt-Ray 0.3.0 needs GAMMA 0.9.5.1 with Screen Space Shaders 24 (installs and updates since 14 December 2026).
+The zip also brings a newer `d3dcompiler_47.dll` next to the exes: the one Wine and Proton provide can't compile
+Screen Space Shaders 24's weather shaders.
 
 ## 5. Start the DX12 exe
 
@@ -120,7 +124,7 @@ and loose files take priority over neXt-Ray's.
    printf '"Z:%s/gamma/ModOrganizer.exe"\r\n' "$HOME/Games/gamma" > ~/Applications/Sikarugir/GAMMA.app/Contents/drive_c/gamma.bat
    ```
 
-In the game, turn on FSR: Options > Video > Advanced. DLSS needs an NVIDIA GPU.
+In the game, MCM > Screen Space Shaders > Upscalers: set the upscaler to FSR.
 
 If you move the game folder later, run the command for the new path, and correct the paths in Mod Organizer too.
 
@@ -129,11 +133,12 @@ If you move the game folder later, run the command for the new path, and correct
 ```sh
 cd ~/Games/gamma
 stalker-gamma update apply --preserve-user-settings --preserve-mcm-settings
-rm -rf anomaly/gamedata
-unzip -o neXt-Ray-0.2.5.zip -d anomaly
+if [ -d anomaly/gamedata ]; then rm -rf backup-before-nextray/gamedata; mv anomaly/gamedata backup-before-nextray/; fi
+unzip -o neXt-Ray-0.3.0.zip -d anomaly
 ```
 
-An update can put GAMMA's engine and its `gamedata` folder back. Check that `Anomaly (DX12-AVX)` is still in Mod
+An update can put GAMMA's engine and its `gamedata` folder back. The commands move the new `gamedata` into the backup
+(replacing the older copy there) and extract neXt-Ray again. Check that `Anomaly (DX12-AVX)` is still in Mod
 Organizer's list (step 5).
 
 ## Uninstall
