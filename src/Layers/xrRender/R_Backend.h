@@ -490,6 +490,7 @@ public:
 	void CreateQuadIB();
 	void OnFrameBegin();
 	void OnFrameEnd();
+	void InvalidateCache() { Invalidate(); } // the state cache only (the device keeps its bindings)
 	void OnDeviceCreate();
 	void OnDeviceDestroy();
 

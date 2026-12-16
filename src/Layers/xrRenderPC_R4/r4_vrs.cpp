@@ -206,8 +206,12 @@ void build(CRenderTarget* t)
 	c[3] = s_h;
 	ctx->Unmap(s_cb, 0);
 
-	// Raw D3D11 like the upscaler's mask: RCache's state is reset afterwards
-	RCache.OnFrameEnd();
+	// Raw D3D11: RCache's state cache is reset afterwards. Not the device's state (OnFrameEnd's ClearState): nothing
+	// sets the viewport again before the UI, whose draws after a mid-frame submit then had none and were lost (the
+	// tooltip, cursor and inventory icons flickered)
+	D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
+	UINT viewport_count = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+	ctx->RSGetViewports(&viewport_count, viewports);
 	ID3DShaderResourceView* src = color->pTexture->get_SRView();
 	ctx->CSSetShader(s_build, nullptr, 0);
 	ctx->CSSetShaderResources(0, 1, &src);
@@ -244,7 +248,8 @@ void build(CRenderTarget* t)
 		ID3DRenderTargetView* no_rtv = nullptr;
 		ctx->OMSetRenderTargets(1, &no_rtv, nullptr);
 	}
-	RCache.OnFrameEnd();
+	ctx->RSSetViewports(viewport_count, viewports);
+	RCache.InvalidateCache();
 #endif
 }
 

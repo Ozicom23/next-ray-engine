@@ -263,6 +263,19 @@ struct Context::Impl : public Context::NativeRecorder
 			out += make_string(" vb=%u/%u", vb_stride[0], vb_offset[0]);
 		if (layout)
 			out += make_string(" il=%u", UINT(layout->m_elements.size()));
+		// Fixed-function state: z<enable><func> s<stencil> wm<write mask> sc<scissor>, and the shading rate image
+		if (depth)
+			out += make_string(" z%d%d s%d", depth->m_desc.DepthEnable, int(depth->m_desc.DepthFunc), depth->m_desc.StencilEnable);
+		if (depth && depth->m_desc.StencilEnable)
+			out += make_string("f%d r%x m%x", int(depth->m_desc.FrontFace.StencilFunc), stencil_ref, depth->m_desc.StencilReadMask);
+		else
+			out += " z-";
+		if (blend)
+			out += make_string(" wm%x", blend->m_desc.RenderTarget[0].RenderTargetWriteMask);
+		if (raster && raster->m_desc.ScissorEnable)
+			out += " sc";
+		if (vrs_applied || vrs_image)
+			out += make_string(" vrs%d%d", vrs_applied ? 1 : 0, vrs_image ? 1 : 0);
 		TraceStage(out, StageVS, "VS");
 		TraceStage(out, StageGS, "GS");
 		TraceStage(out, StagePS, "PS");
