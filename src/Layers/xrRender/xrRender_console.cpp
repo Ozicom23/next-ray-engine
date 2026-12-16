@@ -2492,19 +2492,19 @@ void xrRender_initconsole()
     CMD4(CCC_Vector4, "ssfx_dev_3", &ps_ssfx_dev_3, Fvector4().set(-1000, -1000, -1000, -1000), Fvector4().set(1000, 1000, 1000, 1000));
 
 #if defined(USE_DX11)
-
     CMD3(CCC_NvReflex, "ssfx_reflex", &ps_r_nvreflex_token, nvreflex_token);
-
+#endif
+#if defined(USE_DX12) // first: the DX12 exe defines USE_DX11 too
+    CMD3(CCC_SsfxUpscalerDX12, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
+    CMD3(CCC_SsfxUpscalerResDX12, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
+    CMD3(CCC_SsfxDlssPresetDX12, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
+    CMD2(CCC_SsfxSharpDX12, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp);
+    CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
+#elif defined(USE_DX11)
     CMD3(CCC_DlssPreset_Mode, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
     CMD3(CCC_Upscaler_Qual, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
     CMD3(CCC_Upscaling_Mode, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
     CMD4(CCC_Float, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp, 0.0f, 2.0f);
-    CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
-#elif defined(USE_DX12)
-    CMD3(CCC_SsfxUpscalerDX12, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
-    CMD3(CCC_SsfxUpscalerResDX12, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
-    CMD3(CCC_SsfxDlssPresetDX12, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
-    CMD1(CCC_SsfxSharpDX12, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp);
     CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
 #endif
 
