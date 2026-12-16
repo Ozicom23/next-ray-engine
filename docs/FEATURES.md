@@ -97,7 +97,7 @@ adaptive triggers. Options > Modded Exes > Controls > Gamepad.
 | `gp_gyro_sens` | 1.5 | gyro sensitivity |
 
 ## GAMMA's mods
-Cheaper versions of some of GAMMA's heaviest scripts (Dynamic Anomalies, Useful Idiots, Guards Spawner and others)
+Cheaper versions of some of GAMMA's heaviest scripts (Dynamic Anomalies, the simulation registry, Guards Spawner)
 and of a few Screen Space Shaders shaders. The mods' files are not touched, and each patch only applies to the exact
 version of the mod it was made for. A file `appdata\nextray_perf_off` turns the script patches off, `r4_shader_patches 0`
 the shader ones.

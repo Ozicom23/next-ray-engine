@@ -9,14 +9,11 @@
 --    return. One dispatcher calls a closure only when its anomaly's timer is due; the closure checks it itself again.
 --    The due time is kept next to the closure: only the anomaly's spawn and the closure itself write it (read back
 --    after each call), and reading it from the binder every frame is what cost the time.
--- 2. Useful Idiots (illish.lib.surge): the emission cover cache, built on the first update of every load (about 1.6 s
---    of raycasts behind the loading screen), is built by the mod's own code spread over the first frames, ~2 ms each.
---    Anything that needs the cache sooner gets it finished on the spot; with an emission running it builds at once.
--- 3. Simulation objects (simulation_objects): get_server_entity(id) scans the whole simulation registry (smart terrains
+-- 2. Simulation objects (simulation_objects): get_server_entity(id) scans the whole simulation registry (smart terrains
 --    and squads, ~1000) for the id, called at every squad update for its target and smart terrain (~2 s of a 3-minute
 --    flight on the Deck). It looks the id up in an index of the registry instead, the same first entry the scan finds;
 --    the index is rebuilt after the registry changes (register, unregister, or its size or table changed).
--- 4. Guards Spawner (guards_spawner): on_enemy_eval, called for every enemy check of every NPC, went through every
+-- 3. Guards Spawner (guards_spawner): on_enemy_eval, called for every enemy check of every NPC, went through every
 --    guard squad's every member with level.object_by_id, both characters' communities and the factions' relations,
 --    and for each member a second pass over the guards of its smart (~10% of the NPCs' updates on the Deck). Only a
 --    member that is the checking NPC or the checked enemy can change the result: the same loops, with those lookups
@@ -25,7 +22,7 @@
 local log_prefix = "* [neXt-Ray perf] "
 
 -- Which patches are on, set in on_game_start
-local da_on, surge_on, sim_on, guards_on = false, false, false, false
+local da_on, sim_on, guards_on = false, false, false
 
 local function msg(fmt, ...)
 	log(log_prefix .. string.format(fmt, ...))
@@ -44,8 +41,6 @@ end
 -- The known versions (GAMMA, 2026-10)
 local KNOWN = {
 	da_update = "938:774180173", -- drx_da_main: the anomaly's actor_on_update closure (returns until binder.on_update_time)
-	surge_build = "766:1699894902", surge_nearby = "445:1118901213", -- illish.lib.surge buildCovers, nearbyCovers
-	pos_snap = "74:1471059612", -- illish.lib.pos snap
 	sim_get = "102:1009438135", sim_register = "241:5271822", sim_unregister = "153:449143374", -- simulation_objects get_server_entity, register, unregister
 	guards_enemy_eval = "786:931259035", -- guards_spawner.on_enemy_eval
 }
@@ -113,111 +108,7 @@ local function da_update()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- 2. Useful Idiots: the emission cover cache built over the first frames
-
-local surge_co = nil          -- the mod's buildCovers running as a coroutine
-local surge_timer = nil       -- time spent in it this frame
-local surge_budget_us = 2000
-local surge_load_window = true -- until the first actor_on_update: the call from the first update
-local surge_frames = 0
-local surge_snaps, surge_yields, surge_us = 0, 0, 0
-
-local function surge_finish()
-	local co = surge_co
-	surge_timer = nil -- no yields from here on
-	while co and coroutine.status(co) ~= "dead" do
-		local okc, err = coroutine.resume(co)
-		if not okc then
-			msg("cover cache build failed: %s", tostring(err))
-			break
-		end
-	end
-	surge_co = nil
-end
-
-local function surge_active()
-	local s = surge_manager and surge_manager.is_started and surge_manager.is_started()
-	local p = psi_storm_manager and psi_storm_manager.is_started and psi_storm_manager.is_started()
-	return s or p
-end
-
-local function surge_patch()
-	local ok, SURGE = pcall(require, "illish.lib.surge")
-	if not (ok and type(SURGE) == "table" and type(SURGE.buildCovers) == "function") then return false end
-	local okp, POS = pcall(require, "illish.lib.pos")
-	if not (okp and type(POS) == "table" and type(POS.snap) == "function") then return false end
-	local fb, fn, fs = fingerprint(SURGE.buildCovers), fingerprint(SURGE.nearbyCovers), fingerprint(POS.snap)
-	if fb ~= KNOWN.surge_build or fn ~= KNOWN.surge_nearby or fs ~= KNOWN.pos_snap then
-		msg("Useful Idiots' cover cache functions are not the known ones (%s %s %s), kept", fb, fn, fs)
-		return false
-	end
-
-	local build = SURGE.buildCovers
-	local snap = POS.snap
-
-	-- nearbyCovers snaps each sample point to the AI grid, then tests it for cover: the step to yield between
-	POS.snap = function(...)
-		if surge_co and surge_timer and coroutine.running() == surge_co then
-			surge_snaps = surge_snaps + 1
-			surge_timer:stop()
-			if surge_timer:time() >= surge_budget_us then
-				surge_yields = surge_yields + 1
-				coroutine.yield()
-				-- resumed in a later frame: surge_update started that frame's timer already
-			else
-				surge_timer:start()
-			end
-		end
-		return snap(...)
-	end
-
-	SURGE.buildCovers = function(force)
-		if surge_co then
-			if force then
-				surge_co = nil -- abandoned: the forced build starts over below
-			else
-				surge_finish()
-			end
-		elseif surge_load_window and not force and not surge_active() then
-			surge_load_window = false
-			surge_frames = 0
-			surge_co = coroutine.create(function() build() end)
-			return {}, {} -- the first update ignores the result
-		end
-		return build(force)
-	end
-	return true
-end
-
-local function surge_update()
-	surge_load_window = false
-	if not surge_co then return end
-	if surge_active() then
-		-- An emission started while the cache was still building: finish it now, as the mod would have had it
-		surge_finish()
-		msg("emission started: cover cache finished at once")
-		return
-	end
-	surge_timer = profile_timer()
-	surge_timer:start()
-	local frame_timer = profile_timer()
-	frame_timer:start()
-	local okc, err = coroutine.resume(surge_co)
-	frame_timer:stop()
-	surge_us = surge_us + frame_timer:time()
-	surge_frames = surge_frames + 1
-	if not okc then
-		msg("cover cache build failed: %s", tostring(err))
-		surge_co = nil
-	elseif coroutine.status(surge_co) == "dead" then
-		msg("emission cover cache built over %d frames, %.0f ms in all, %d grid snaps, %d yields", surge_frames, surge_us / 1000, surge_snaps, surge_yields)
-		surge_co = nil
-	end
-	surge_timer = nil
-end
-
----------------------------------------------------------------------------------------------------------------------
--- 3. Simulation objects: get_server_entity by an index of the registry
+-- 2. Simulation objects: get_server_entity by an index of the registry
 
 local sim_index = nil -- id -> server entity; nil after the registry changed
 local sim_index_of, sim_index_size = nil, -1 -- the registry table and size it was built from
@@ -257,7 +148,7 @@ local function sim_patch()
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- 4. Guards Spawner: on_enemy_eval's lookups only for the member that is one of the two characters
+-- 3. Guards Spawner: on_enemy_eval's lookups only for the member that is one of the two characters
 
 local function guards_patch()
 	local m = guards_spawner
@@ -335,12 +226,10 @@ local reported_after = 0
 
 local function actor_on_update()
 	if da_on then da_update() end
-	if surge_on then surge_update() end
 	if not reported and time_global() > reported_after then
 		reported = true
-		msg("Dynamic Anomalies dispatcher %s (%d anomalies), emission cover cache %s, simulation index %s, guards' enemy checks %s",
-			da_on and da_known and "on" or "off", da_count, surge_on and "spread over frames" or "off",
-			sim_on and "on" or "off", guards_on and "on" or "off")
+		msg("Dynamic Anomalies dispatcher %s (%d anomalies), simulation index %s, guards' enemy checks %s",
+			da_on and da_known and "on" or "off", da_count, sim_on and "on" or "off", guards_on and "on" or "off")
 	end
 end
 
@@ -353,7 +242,6 @@ function on_game_start()
 		return
 	end
 	da_on = da_patch()
-	surge_on = surge_patch()
 	sim_on = sim_patch()
 	guards_on = guards_patch()
 	RegisterScriptCallback("actor_on_update", actor_on_update)
@@ -385,6 +273,4 @@ function bench()
 	B("IsMoveState(mcClimb)", function() return IsMoveState("mcClimb") end)
 	B("actor:get_total_weight", function() return db.actor:get_total_weight() end)
 	B("actor:iterate_belt", function() db.actor:iterate_belt(function() end) end)
-	local okS, S = pcall(require, "illish.lib.surge")
-	B("surge.buildCovers(true)", okS and S and function() S.buildCovers(true) end, 1)
 end
