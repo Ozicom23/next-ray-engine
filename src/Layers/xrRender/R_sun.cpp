@@ -98,8 +98,45 @@ void CRender::render_sun_cascades()
 #if defined(USE_DX11)
 	if (o.ssfx_core)
 	{
-		for (u32 i = 0; i < m_sun_cascades.size(); ++i)
-			render_sun_cascade_sss24(i);
+		const u32 count = u32(m_sun_cascades.size());
+		if (ps_r4_sun_parallel_cull)
+		{
+			// As our own path below: every cascade's frustum first, then the casters whose shadow falls on nothing
+			// visible culled (r4_sun_receivers.h) and the static geometry of the cascades SSS 24 redraws this frame
+			// (ssfx_cascades_delay) captured in parallel, then each cascade's map and lighting
+			s_sun_cascade_step = sun_cascade_prepare;
+			for (u32 i = 0; i < count; ++i)
+				render_sun_cascade_sss24(i);
+			{
+				Fmatrix xforms[3];
+				const u32 n = _min(count, 3u);
+				for (u32 i = 0; i < n; ++i)
+				{
+					xforms[i] = m_sun_cascades[i].xform;
+					m_sun_cascades[i].GMCascade.i_sun_cascade = int(i);
+				}
+				sun_receivers::dispatch(xforms, n);
+			}
+			{
+				PROF_EVENT("Render Cascades: parallel static traverse");
+				phase = PHASE_SMAP;
+				xr_parallel_for(0u, count, [this](u32 i)
+				{
+					if (i < 3 && Device.dwFrame <= m_sun_frame[i])
+						return; // SSS 24 keeps this cascade's map this frame
+					sun::cascade& cascade = m_sun_cascades[i];
+					cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
+					cascade.GMCascade.r_dsgraph_capture_static();
+				});
+			}
+			s_sun_cascade_step = sun_cascade_render;
+			for (u32 i = 0; i < count; ++i)
+				render_sun_cascade_sss24(i);
+			s_sun_cascade_step = sun_cascade_all;
+		}
+		else
+			for (u32 i = 0; i < count; ++i)
+				render_sun_cascade_sss24(i);
 		if (b_need_to_render_sunshafts)
 			m_sun_cascades[m_sun_cascades.size() - 1].reset_chain = last_cascade_chain_mode;
 		return;
@@ -506,6 +543,7 @@ void CRender::render_sun_cascade_sss24(u32 cascade_ind)
         smapsize = Target->rt_sun_smap_depth[cascade_ind]->dwWidth;
 #endif
 
+	if (s_sun_cascade_step != sun_cascade_render)
 	{
 		PROF_EVENT("Render Cascade: Prepass", PROF_CAT(Rendering));
 
@@ -700,6 +738,18 @@ void CRender::render_sun_cascade_sss24(u32 cascade_ind)
 		}
 	}
 
+	if (s_sun_cascade_step == sun_cascade_prepare)
+		return;
+	if (s_sun_cascade_step == sun_cascade_render)
+	{
+		// The prepass set these for the last cascade it went through: this cascade's map size (SSS 24's are per cascade)
+		const s32 limit = s32(smapsize) - 1;
+		fuckingsun->X.D.minX = 0;
+		fuckingsun->X.D.maxX = limit;
+		fuckingsun->X.D.minY = 0;
+		fuckingsun->X.D.maxY = limit;
+	}
+
 #if defined(USE_DX11)
     bool RenderSMAP = true;
 
@@ -722,8 +772,13 @@ void CRender::render_sun_cascade_sss24(u32 cascade_ind)
         {
             PROF_EVENT("Render Cascade: SMAP traverse", PROF_CAT(Rendering));
             phase = PHASE_SMAP;
-            cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
-            cascade.GMCascade.r_dsgraph_capture(false, true);
+            if (s_sun_cascade_step == sun_cascade_render)
+                cascade.GMCascade.r_dsgraph_capture_dynamic(); // static geometry captured in parallel before
+            else
+            {
+                cascade.GMCascade.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
+                cascade.GMCascade.r_dsgraph_capture(false, true);
+            }
         }
 
         // Finalize & Cleanup
