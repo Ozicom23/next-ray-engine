@@ -50,8 +50,8 @@ neXt-Ray is not part of GAMMA: please don't report its problems to GAMMA's suppo
 ### More fps, smoother frames
 <p align="center"><img src="docs/img/engine_comparison.png" width="900" alt="The same place on GAMMA's engine and on neXt-Ray, with the performance overlay of each"></p>
 
-Same place and settings (1720x1046, full textures, no upscaler), GAMMA 0.9.5.1's engine against neXt-Ray, on a Mac
-(averages of 7 screenshots over 30 s):
+Same place, settings and machine (1720x1046, full textures, no upscaler), GAMMA 0.9.5.1's engine against neXt-Ray,
+averages of 7 screenshots over 30 s:
 
 | | GAMMA engine | neXt-Ray | |
 |---|---|---|---|
@@ -76,15 +76,14 @@ Both are also offered to Modded Exes
 <p align="center"><a href="docs/img/transition_comparison.mp4"><img src="docs/img/transition_comparison.gif" width="720" alt="The same level transition on GAMMA's engine and on neXt-Ray"></a></p>
 
 Level transitions fade to black instead of a loading screen and take about a third of the time: 9 s instead of 25 s
-from Army Warehouses to Garbage. Loading a save from the game's start: 36 s instead of 51 s. Both on a Mac with
-GAMMA 0.9.5.1, medians of 3 to 5 runs.
+from Army Warehouses to Garbage. Loading a save from the game's start: 36 s instead of 51 s. Both with GAMMA 0.9.5.1
+on the same machine, medians of 3 to 5 runs. The video above is from an older version (GAMMA 0.9.5).
 
 ### Steam Deck
 <p align="center"><a href="https://www.youtube.com/watch?v=iWOeuRe3ifY"><img src="docs/img/steam_deck_video.jpg" width="720" alt="Video: STALKER GAMMA with neXt-Ray on a Steam Deck (opens on YouTube)"></a></p>
 
 Full textures fit, see above. The Steam Deck preset (Options > Video > Advanced) lowers the settings whose loss is hard
-to see on the 800p screen; turning it off puts your values back. With it and FSR Balanced, a flight over the Cordon
-village runs at about 48 fps. Setup: the [Steam Deck guide](docs/steam-deck/README.md).
+to see on the 800p screen; turning it off puts your values back. Setup: the [Steam Deck guide](docs/steam-deck/README.md).
 
 ### Performance overlay
 <p align="center"><img src="docs/img/performance_overlay.png" width="720" alt="The detailed performance overlay: FPS, frame times, CPU, GPU and memory, the GPU passes, the Lua time of each mod and script loading times"></p>
@@ -93,8 +92,8 @@ FPS, frame times, CPU and GPU time and video memory (`perf_overlay compact`, `gr
 `perf_overlay_mods` adds the Lua time of each mod per frame and how long each took to load.
 
 ### Upscaling
-Screen Space Shaders 24's FSR 3 and DLSS: MCM > Screen Space Shaders > Upscalers. For DLSS on Linux (Proton), add
-`PROTON_ENABLE_NVAPI=1 %command%` to the game's Steam launch options.
+neXt-Ray's own upscaler was dropped: Screen Space Shaders 24 has FSR 3 and DLSS built in (MCM > Screen Space Shaders
+> Upscalers). For DLSS on Linux (Proton), add `PROTON_ENABLE_NVAPI=1 %command%` to the game's Steam launch options.
 
 ### Gamepad (in progress)
 Every button can be rebound in Options > Modded Exes > Controls > Gamepad.
