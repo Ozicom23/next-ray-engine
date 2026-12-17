@@ -37,40 +37,9 @@
       <GenerateDebugInformation>false</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
-  <!-- NVIDIA DLSS (NGX) SDK: optional, fetched by CI into "src/3rd party/NVIDIA-DLSS" -->
-  <PropertyGroup>
-    <xrNgxSdkDir>$(xr3rdPartyDir)NVIDIA-DLSS\</xrNgxSdkDir>
-  </PropertyGroup>
-  <ItemDefinitionGroup Condition="Exists('$(xrNgxSdkDir)lib\Windows_x86_64\x64\nvsdk_ngx_d.lib')">
-    <ClCompile>
-      <PreprocessorDefinitions>XR_DLSS_SDK;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(xrNgxSdkDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-    <Link>
-      <AdditionalLibraryDirectories>$(xrNgxSdkDir)lib\Windows_x86_64\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-    </Link>
-  </ItemDefinitionGroup>
-  <!-- Intel XeSS SDK (DX12 renderer): optional, fetched into "src/3rd party/Intel-XeSS"; the DX12 exe delay-loads its DLLs -->
-  <PropertyGroup>
-    <xrXessSdkDir>$(xr3rdPartyDir)Intel-XeSS\</xrXessSdkDir>
-    <xrXessSdk Condition="Exists('$(xrXessSdkDir)lib\libxess.lib')">true</xrXessSdk>
-  </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(xrXessSdk)'=='true' And '$(MSBuildProjectName)'=='xrRender_R5'">
-    <ClCompile>
-      <PreprocessorDefinitions>XR_XESS_SDK;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(xrXessSdkDir)inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-    </ClCompile>
-  </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(xrXessSdk)'=='true' And '$(MSBuildProjectName)'=='xrEngineDX12'">
-    <Link>
-      <AdditionalLibraryDirectories>$(xrXessSdkDir)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
-      <DelayLoadDLLs>libxess.dll;libxess_fg.dll;libxell.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
-    </Link>
-  </ItemDefinitionGroup>
   <!-- d3dx9_43.dll and d3dx11_43.dll (the DirectX runtime) delay-loaded: the exes start without them, so the build machine (no DirectX
        runtime) can run them for the crash report symbols (-dump_symbols) -->
-  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrEngine' Or '$(MSBuildProjectName)'=='xrEngineDX12'">
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='xrEngine'">
     <Link>
       <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <DelayLoadDLLs>d3dx9_43.dll;d3dx11_43.dll;%(DelayLoadDLLs)</DelayLoadDLLs>

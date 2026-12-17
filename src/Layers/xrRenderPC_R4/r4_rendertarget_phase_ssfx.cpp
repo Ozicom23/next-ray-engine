@@ -120,9 +120,7 @@ void CRenderTarget::phase_ssfx_build_terrain()
     RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     // Generate mip-maps
-#ifndef USE_DX12 // no mip generation in the D3D12 backend
     HW.pContext->GenerateMips(rt_ssfx_terrain_height->pTexture->get_SRView());
-#endif
 
     set_viewport_size(HW.pContext, w, h);
 }
@@ -190,9 +188,7 @@ void CRenderTarget::phase_ssfx_rain_ripples()
     RCache.set_Geometry(g_combine);
     RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-#ifndef USE_DX12 // no mip generation in the D3D12 backend
     HW.pContext->GenerateMips(rt_ssfx_rain_ripples->pTexture->get_SRView());
-#endif
 
     set_viewport_size(HW.pContext, w, h);
 }

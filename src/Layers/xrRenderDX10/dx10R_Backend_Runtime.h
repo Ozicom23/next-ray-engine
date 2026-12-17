@@ -287,17 +287,7 @@ IC void CBackend::ComputeIndirect(ID3DBuffer* args, UINT offset)
 	StateManager.Apply();
 	//	State manager may alter constants
 	constants.flush();
-#ifdef USE_DX12
-	// No indirect dispatch in the D3D12 backend yet (shader bus compute passes with indirect arguments)
-	static bool s_warned = false;
-	if (!s_warned)
-	{
-		s_warned = true;
-		Msg("! [DX12] indirect compute dispatch is not supported, skipped");
-	}
-#else
 	HW.pContext->DispatchIndirect(args, offset);
-#endif
 }
 #endif
 

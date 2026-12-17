@@ -8,7 +8,6 @@
 #include "../xrRenderPC_R4/r4_gpu_profiler.h"
 #endif
 
-#ifndef USE_DX12
 namespace
 {
     typedef int(WINAPI* pfn_perf_begin_event)(DWORD color, LPCWSTR name);
@@ -72,7 +71,6 @@ namespace
     }
 }
 
-#endif
 
 dxPixEventWrapper::dxPixEventWrapper(LPCWSTR wszName, u32 color) : annotation(nullptr), perf_event(false),
     gpu_scope(ps_r__gpu_timeline ? gpu_timeline::scope_begin(wszName) : gpu_timeline::no_scope)
@@ -80,10 +78,6 @@ dxPixEventWrapper::dxPixEventWrapper(LPCWSTR wszName, u32 color) : annotation(nu
 #ifdef USE_DX11
     gpu_profiler::event_begin(wszName); // GPU time per scope for the performance overlay
 #endif
-#ifdef USE_DX12
-    if (HW.pAnnotation)
-        HW.pAnnotation->BeginEvent(wszName);
-#else
     ID3DUserDefinedAnnotation* const listener = HW.pAnnotation;
     if (!listener)
         return;
@@ -100,7 +94,6 @@ dxPixEventWrapper::dxPixEventWrapper(LPCWSTR wszName, u32 color) : annotation(nu
 
     if (listener->BeginEvent(wszName) >= 0)
         annotation = listener;
-#endif
 }
 
 dxPixEventWrapper::~dxPixEventWrapper()
@@ -108,15 +101,10 @@ dxPixEventWrapper::~dxPixEventWrapper()
 #ifdef USE_DX11
     gpu_profiler::event_end();
 #endif
-#ifdef USE_DX12
-    if (HW.pAnnotation)
-        HW.pAnnotation->EndEvent();
-#else
     if (perf_event)
         dx10_perf().end();
     else if (annotation)
         annotation->EndEvent();
-#endif
 
     if (gpu_scope != gpu_timeline::no_scope)
         gpu_timeline::scope_end(gpu_scope);

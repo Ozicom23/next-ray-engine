@@ -216,7 +216,6 @@ static void bus_mask_base_to_slot0(const SPS* ps)
 	if (ps->bus_base_t)
 		if (CTexture* base = RCache.get_ActiveTexture(ps->bus_base_t))
 			base->bind(0);
-#ifndef USE_DX12 // no sampler read-back in the D3D12 backend: slot 0 keeps its sampler
 	if (ps->bus_base_s)
 	{
 		ID3DSamplerState* s = nullptr;
@@ -224,7 +223,6 @@ static void bus_mask_base_to_slot0(const SPS* ps)
 		HW.pContext->PSSetSamplers(0, 1, &s);
 		_RELEASE(s);
 	}
-#endif
 }
 
 // slot 0 back to the texture the backend has on record for it

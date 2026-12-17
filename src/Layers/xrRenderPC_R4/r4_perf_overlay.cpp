@@ -1,7 +1,6 @@
 #include "stdafx.h"
 #include "r4_perf_overlay.h"
 #include "r4_upscaler.h"
-#include "r4_framegen.h"
 #include "r4_frame_pacing.h"
 #include "../../xrEngine/Stats.h"
 #include "../../xrEngine/IGame_Persistent.h"
@@ -23,11 +22,7 @@ CShaderProgressOverlay g_ShaderProgressOverlay;
 int ps_r4_shader_progress = 1;
 
 static const char* s_quality_names[] = { "Ultra Performance", "Performance", "Balanced", "Quality", "Native AA" };
-#ifdef USE_DX12
-static const char* s_api = "DX12"; // the renderer the overlay is drawn by (both exes report renderer_r4)
-#else
 static const char* s_api = "DX11";
-#endif
 
 bool CPerfOverlay::CreateQueries()
 {
@@ -84,16 +79,8 @@ void CPerfOverlay::CollectGpuTimes()
 		}
 		else if (!m_gpu_good && ++m_gpu_bad == 30)
 		{
-#ifdef USE_DX12
-			Msg("* perf_overlay: GPU timestamps give no time (frequency %llu, %llu -> %llu, disjoint %d): GPU time "
-			    "estimated from the queue's fences", dj.Frequency, t0, t1, int(dj.Disjoint));
-			HW.pDevice->StartGpuBusyTimer();
-			m_gpu_busy_last = HW.pDevice->GpuBusyMs();
-			m_gpu_estimated = true;
-#else
 			Msg("* perf_overlay: GPU timestamps give no time (frequency %llu, %llu -> %llu, disjoint %d)", dj.Frequency,
 			    t0, t1, int(dj.Disjoint));
-#endif
 			return;
 		}
 	}
@@ -249,10 +236,6 @@ void CPerfOverlay::Draw()
 		m_show_fps = 0.f;
 		m_show_low_fps = 0.f;
 		m_sum = {};
-#ifdef USE_DX12
-		if (m_gpu_estimated)
-			m_gpu_busy_last = HW.pDevice->GpuBusyMs();
-#endif
 		return; // this frame spans the switch
 	}
 
@@ -267,15 +250,6 @@ void CPerfOverlay::Draw()
 	const CStats* st = Device.Statistic;
 	m_sum.frame += frame_ms;
 	++m_sum.n;
-#ifdef USE_DX12
-	if (m_gpu_estimated)
-	{
-		const double busy = HW.pDevice->GpuBusyMs();
-		m_sum.gpu += float(busy - m_gpu_busy_last);
-		++m_sum.gpu_n;
-		m_gpu_busy_last = busy;
-	}
-#endif
 	if (st)
 	{
 		m_sum.cpu += _max(0.f, st->EngineTOTAL.last + st->RenderTOTAL.last - m_present_ms);
@@ -333,14 +307,6 @@ void CPerfOverlay::Draw()
 		if (m_sum.gpu_n)
 			m_show_gpu_ms = m_sum.gpu / float(m_sum.gpu_n);
 		m_sum = {};
-#ifdef USE_DX12
-		UINT presents = 0;
-		const bool counted = framegen::active() && HW.m_pSwapChain && SUCCEEDED(HW.m_pSwapChain->GetLastPresentCount(&presents));
-		m_show_screen_fps = counted && m_presents_valid && m_presents_ms > 0.f ? float(presents - m_presents) * 1000.f / m_presents_ms : 0.f;
-		m_presents = presents;
-		m_presents_valid = counted;
-		m_presents_ms = 0.f;
-#endif
 
 		UpdateVram();
 		UpdateRam();

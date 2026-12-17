@@ -1,9 +1,6 @@
 #include "stdafx.h"
 #include "r4_rendertarget.h"
 #include "r4_upscaler.h"
-#ifdef USE_DX12
-#include "r4_framegen.h"
-#endif
 
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
 {
@@ -225,32 +222,6 @@ bool CRenderTarget::phase_upscale_sss()
 		done = m_upscaler->Evaluate(p);
 	}
 	RCache.OnFrameEnd();
-#ifdef USE_DX12
-	if (framegen::active())
-	{
-		framegen::FrameParams& f = framegen::g_pending;
-		f.depth = p.depth;
-		f.motion = p.motion;
-		f.jitter_x = p.jitter_x;
-		f.jitter_y = p.jitter_y;
-		f.mv_scale_x = p.mv_scale_x;
-		f.mv_scale_y = p.mv_scale_y;
-		f.render_w = p.render_w;
-		f.render_h = p.render_h;
-		f.frame_time_ms = p.frame_time_ms;
-		f.camera_near = p.camera_near;
-		f.camera_far = p.camera_far;
-		f.camera_fov_y = p.camera_fov_y;
-		f.reset = p.reset;
-		f.camera_position.set(Device.vCameraPosition);
-		f.camera_up.set(Device.vCameraTop);
-		f.camera_right.set(Device.vCameraRight);
-		f.camera_forward.set(Device.vCameraDirection);
-		f.view.set(Device.mView);
-		f.project.set(Device.mProject);
-		framegen::g_pending_ready = done;
-	}
-#endif
 	m_upscale_reset = false;
 	m_upscale_last_frame = Device.dwFrame;
 	m_upscale_last_cam.set(Device.vCameraPosition);

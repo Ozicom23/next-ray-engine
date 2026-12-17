@@ -772,62 +772,6 @@ extern int ps_r4_tex_stream;
 extern int ps_r4_tex_stream_keep;
 extern int ps_r4_lights_parallel_query;
 extern int ps_r4_main_parallel_cull;
-#ifdef USE_DX12
-// r__dx12_dump_rt [all | names]: render targets at the end of the next frame to PNGs in the screenshots folder, their
-// channel ranges in the log
-void dx12_request_rt_dump(LPCSTR args);
-class CCC_Dx12DumpRT : public IConsole_Command
-{
-public:
-	CCC_Dx12DumpRT(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args) { dx12_request_rt_dump(args); }
-};
-// r__dx12_trace [frames]: every draw, dispatch, clear and copy of the next frame(s) in the log, with shaders, targets
-// and the resources each stage reads (DROPPED: read while written by the same draw, bound as null)
-class CCC_Dx12Trace : public IConsole_Command
-{
-public:
-	CCC_Dx12Trace(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args)
-	{
-		const int frames = args && args[0] ? atoi(args) : 1;
-		HW.pContext->TraceFrames(UINT(clampr(frames, 1, 4)));
-	}
-};
-extern u32 ps_r4_framegen; // r4_framegen.cpp
-extern int ps_r4_framegen_async; // r4_framegen.cpp
-extern int ps_r4_xefg_ui; // r4_xefg.cpp
-// 0 and 1 as written by builds where it was a switch (FSR's)
-xr_token framegen_token[] = { { "off", 0 }, { "fsr", 1 }, { "xess", 2 }, { "0", 0 }, { "1", 1 }, { 0, 0 } };
-// r__dx12_threaded 0/1: D3D12 commands recorded on a worker thread (1), as DXVK records on its own thread, or on the
-// render thread at each call (0); switches at once
-int ps_r__dx12_threaded = 1;
-int ps_r__dx12_gpu_pacing = 0; // frame starts paced by the GPU's progress, not the swap chain's waitable object
-                                // (even frame starts, but ~8 ms more input latency on the Deck)
-class CCC_Dx12Threaded : public CCC_Integer
-{
-public:
-	CCC_Dx12Threaded(LPCSTR N, int* V) : CCC_Integer(N, V, 0, 1) {}
-	virtual void Execute(LPCSTR args)
-	{
-		CCC_Integer::Execute(args);
-		if (HW.pContext)
-			HW.pContext->SetThreaded(*value != 0);
-	}
-};
-// stat_dx12 [seconds]: D3D12 commands per frame (draws, barriers, pipeline and table sets, submissions) and the
-// barriers by pass, averaged over the time, in the log
-class CCC_Dx12Stats : public IConsole_Command
-{
-public:
-	CCC_Dx12Stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args)
-	{
-		const float seconds = args && args[0] ? float(atof(args)) : 10.f;
-		HW.pContext->StartStats(clampr(seconds, 1.f, 120.f));
-	}
-};
-#endif
 
 class CCC_TexStreamStats : public IConsole_Command
 {
@@ -1599,88 +1543,6 @@ public:
 
 #endif
 
-#ifdef USE_DX12
-// DX12: Screen Space Shaders 24's upscaler settings (its MCM menu, ssfx_upscalers.script) run its own FSR 3 and DLSS
-// code as on DX11 (FSR3Wrapper_dx12.cpp, NGXWrapper_dx12.cpp). Same names and values as on DX11; a change restarts the
-// device. Our upscaler (r4_upscaler: XeSS, frame generation) is off while one of them is on; SSS's "off" leaves it.
-static void ssfx_dx12_apply(u32& target, u32 value, bool restart)
-{
-	if (target == value)
-		return;
-	target = value;
-	if (restart && HW.pDevice)
-		Console->Execute("vid_restart");
-}
-
-class CCC_SsfxUpscalerDX12 : public CCC_Token
-{
-public:
-	CCC_SsfxUpscalerDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
-	virtual void Execute(LPCSTR args)
-	{
-		CCC_Token::Execute(args);
-		if (*value == Device.Upscalers::FSR || *value == Device.Upscalers::DLSS)
-		{
-			const bool fsr = *value == Device.Upscalers::FSR;
-			if (HW.pDevice && !(fsr ? g_FSR3Wrapper.IsAvailable() : g_SLWrapper.SL_DLSS_Available()))
-			{
-				Msg(fsr ? "! AMD FSR isn't available in your system." : "! NVIDIA DLSS isn't available in your system.");
-				return;
-			}
-			const bool restart = ps_ssfx_upscaler != int(*value) || ps_r4_upscaler != 0;
-			ps_ssfx_upscaler = int(*value);
-			ps_r4_upscaler = 0;
-			if (restart && HW.pDevice)
-				Console->Execute("vid_restart");
-			return;
-		}
-		const bool was_sss = ps_ssfx_upscaler > 0;
-		ps_ssfx_upscaler = Device.Upscalers::NONE;
-		if (was_sss && HW.pDevice)
-			Console->Execute("vid_restart");
-	}
-};
-
-class CCC_SsfxUpscalerResDX12 : public CCC_Token
-{
-public:
-	CCC_SsfxUpscalerResDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
-	virtual void Execute(LPCSTR args)
-	{
-		const u32 old = *value;
-		CCC_Token::Execute(args);
-		// SSS: 0 native, 2 quality, 3 balanced, 4 performance, 5 ultra performance (its FSR reads it itself);
-		// ours: 4 native .. 0 ultra performance
-		ps_r4_upscaler_quality = *value == 0 ? 4 : *value == 2 ? 3 : *value == 3 ? 2 : *value == 4 ? 1 : 0;
-		if (*value != old && HW.pDevice && (ps_r4_upscaler != 0 || ps_ssfx_upscaler > 0))
-			Console->Execute("vid_restart");
-	}
-};
-
-class CCC_SsfxDlssPresetDX12 : public CCC_Token
-{
-public:
-	CCC_SsfxDlssPresetDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
-	virtual void Execute(LPCSTR args)
-	{
-		CCC_Token::Execute(args);
-		g_SLWrapper.Update_DLSSOptions(); // SSS 24's DLSS, as on DX11
-		const u32 ours = (*value >= 10 && *value <= 13) ? *value : 0; // preset F isn't one of ours: the default
-		ssfx_dx12_apply(ps_r4_dlss_preset, ours, ps_r4_upscaler == 1);
-	}
-};
-
-class CCC_SsfxSharpDX12 : public CCC_Float
-{
-public:
-	CCC_SsfxSharpDX12(LPCSTR N, float* V) : CCC_Float(N, V, 0.f, 2.f) {}
-	virtual void Execute(LPCSTR args)
-	{
-		CCC_Float::Execute(args);
-		ps_r4_fsr_sharpness = _min(*value * 0.5f, 1.f); // SSS 0..2 (default 0.5), FSR's RCAS 0..1
-	}
-};
-#endif
 
 #if RENDER!=R_R1
 #include "r__pixel_calculator.h"
@@ -2129,19 +1991,6 @@ void xrRender_initconsole()
 
 	// Common
 	CMD1(CCC_Screenshot, "screenshot");
-#ifdef USE_DX12
-	CMD1(CCC_Dx12DumpRT, "r__dx12_dump_rt");
-	CMD1(CCC_Dx12Trace, "r__dx12_trace");
-	CMD1(CCC_Dx12Stats, "stat_dx12");
-	CMD2(CCC_Dx12Threaded, "r__dx12_threaded", &ps_r__dx12_threaded);
-	CMD4(CCC_Integer, "r__dx12_gpu_pacing", &ps_r__dx12_gpu_pacing, 0, 1);
-	extern int g_dx12_submit_pass, g_dx12_submit_draws; // dx12Context.cpp: draws before an early submission
-	CMD4(CCC_Integer, "r__dx12_submit_pass", &g_dx12_submit_pass, 0, 100000);
-	CMD4(CCC_Integer, "r__dx12_submit_draws", &g_dx12_submit_draws, 0, 100000);
-	CMD3(CCC_Token, "r4_framegen", &ps_r4_framegen, framegen_token); // off, AMD FSR or Intel XeSS, vid_restart; needs an upscaler on
-	CMD4(CCC_Integer, "r4_framegen_async", &ps_r4_framegen_async, 0, 1); // FSR's interpolation on the swap chain's compute queue
-	CMD4(CCC_Integer, "r4_xefg_ui", &ps_r4_xefg_ui, 0, 1); // XeSS frame generation: UI composited (1) or interpolated, vid_restart
-#endif
 
 	//	Igor: just to test bug with rain/particles corruption
 	CMD1(CCC_RestoreQuadIBData, "r_restore_quad_ib_data");
@@ -2515,13 +2364,7 @@ void xrRender_initconsole()
 #if defined(USE_DX11)
     CMD3(CCC_NvReflex, "ssfx_reflex", &ps_r_nvreflex_token, nvreflex_token);
 #endif
-#if defined(USE_DX12) // first: the DX12 exe defines USE_DX11 too
-    CMD3(CCC_SsfxUpscalerDX12, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);
-    CMD3(CCC_SsfxUpscalerResDX12, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
-    CMD3(CCC_SsfxDlssPresetDX12, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
-    CMD2(CCC_SsfxSharpDX12, "ssfx_upscaler_sharp", &ps_ssfx_upscaler_sharp);
-    CMD4(CCC_Integer, "ssfx_upscaler_automipmap", &ps_ssfx_upscaler_automipmap, 0, 1);
-#elif defined(USE_DX11)
+#if   defined(USE_DX11)
     CMD3(CCC_DlssPreset_Mode, "ssfx_dlss_preset", &ps_r_dlsspreset_token, dlsspreset_token);
     CMD3(CCC_Upscaler_Qual, "ssfx_upscaler_resolution", &ps_r_upscaler_qual_token, upscaler_qual_token);
     CMD3(CCC_Upscaling_Mode, "ssfx_upscaler", &ps_r_upscaler_token, ssfx_upscaler_token);

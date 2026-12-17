@@ -1156,11 +1156,7 @@ extern int g_ai_unlimited_ammo;
 float g_AimLookFactor = 1.f;
 
 int ps_framelimiter = 0;
-#ifdef XR_RENDERER_DX12
-int ps_frame_time_smoothing = 1; // device.cpp: the game's time step from the last two frame intervals
-#else
 int ps_frame_time_smoothing = 0;
-#endif
 extern u32 g_crosshair_color;
 float g_freelook_z_offset;
 float g_ironsights_factor = 1.25f;

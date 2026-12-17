@@ -635,12 +635,7 @@ void CRender::RenderToTarget(RRT target)
 	}
 
 	ID3DTexture2D* pBuffer = nullptr;
-#ifdef USE_DX12
-	if (FAILED(HW.pDevice->GetBackBuffer(&pBuffer)) || !pBuffer)
-		return;
-#else
 	HW.m_pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&pBuffer);
-#endif
 	HW.pContext->CopyResource((*RT)->pSurface, pBuffer);
 	pBuffer->Release();
 }

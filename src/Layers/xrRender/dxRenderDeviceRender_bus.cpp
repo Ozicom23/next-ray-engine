@@ -162,11 +162,7 @@ void bus_readback_capture(u32 source, ID3DResource* res)
 		++first;
 
 	ID3DTexture2D* buffer = nullptr;
-#ifdef USE_DX12
-	if (first < lanes.size() && !res && SUCCEEDED(HW.pDevice->GetBackBuffer(&buffer)) && buffer)
-#else
 	if (first < lanes.size() && !res && SUCCEEDED(HW.m_pSwapChain->GetBuffer(0, __uuidof(ID3DTexture2D), (LPVOID*)&buffer)))
-#endif
 		res = buffer;
 
 	for (u32 i = first; res && i < lanes.size(); ++i)
@@ -620,17 +616,13 @@ static void bus_target_clear(bus_target_slot& s)
 	{
 		RCache.unbind_texture(&*s.cur->pTexture);
 		{
-#ifndef USE_DX12 // no mip generation in the D3D12 backend: the bus mip chain keeps level 0 only
 		HW.pContext->GenerateMips(s.cur->pTexture->get_SRView());
-#endif
 		}
 		if (s.prev)
 		{
 			RCache.unbind_texture(&*s.prev->pTexture);
 			{
-#ifndef USE_DX12 // no mip generation in the D3D12 backend: the bus mip chain keeps level 0 only
 			HW.pContext->GenerateMips(s.prev->pTexture->get_SRView());
-#endif
 			}
 		}
 	}

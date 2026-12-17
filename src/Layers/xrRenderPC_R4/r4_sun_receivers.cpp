@@ -308,13 +308,9 @@ void dispatch(const Fmatrix* cascade_xforms, u32 count)
 
 	// Leave the compute stage as it was
 	ID3DComputeShader* prev_cs = nullptr;
-#ifdef USE_DX12
-	HW.pContext->CSGetShader(&prev_cs, nullptr, nullptr);
-#else
 	ID3D11ClassInstance* prev_inst[256];
 	UINT prev_inst_count = 256;
 	HW.pContext->CSGetShader(&prev_cs, prev_inst, &prev_inst_count);
-#endif
 	ID3DShaderResourceView* prev_srv = nullptr;
 	ID3DUnorderedAccessView* prev_uav = nullptr;
 	ID3DBuffer* prev_cb = nullptr;
@@ -330,20 +326,14 @@ void dispatch(const Fmatrix* cascade_xforms, u32 count)
 
 	ID3DShaderResourceView* no_srv = nullptr;
 	HW.pContext->CSSetShaderResources(0, 1, &no_srv);
-#ifdef USE_DX12
-	HW.pContext->CSSetShader(prev_cs, nullptr, 0);
-#else
 	HW.pContext->CSSetShader(prev_cs, prev_inst, prev_inst_count);
-#endif
 	HW.pContext->CSSetShaderResources(0, 1, &prev_srv);
 	UINT keep = UINT(-1);
 	HW.pContext->CSSetUnorderedAccessViews(0, 1, &prev_uav, &keep);
 	HW.pContext->CSSetConstantBuffers(0, 1, &prev_cb);
 	_RELEASE(prev_cs);
-#ifndef USE_DX12
 	for (UINT i = 0; i < prev_inst_count; i++)
 		_RELEASE(prev_inst[i]);
-#endif
 	_RELEASE(prev_srv);
 	_RELEASE(prev_uav);
 	_RELEASE(prev_cb);

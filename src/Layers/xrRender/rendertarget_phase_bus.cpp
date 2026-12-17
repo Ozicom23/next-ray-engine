@@ -516,9 +516,7 @@ static void bus_pass_mips(const bus_pass_run& r, CRT* const* out)
 		{
 			RCache.unbind_texture(&*out[o]->pTexture);
 			{
-#ifndef USE_DX12 // no mip generation in the D3D12 backend: the bus mip chain keeps level 0 only
 			HW.pContext->GenerateMips(out[o]->pTexture->get_SRView());
-#endif
 			}
 		}
 }

@@ -5,9 +5,6 @@
 #ifdef USE_DX11
 #include "../xrRenderPC_R4/r4_perf_overlay.h"
 #include "../xrRenderPC_R4/r4_frame_pacing.h"
-#ifdef USE_DX12
-#include "../xrRenderPC_R4/r4_framegen.h"
-#endif
 #endif
 #include "../../xrEngine/shader_bus.h"
 #if defined(USE_DX11)
@@ -435,14 +432,7 @@ void dxRenderDeviceRender::ResourcesDumpMemoryUsage()
 dxRenderDeviceRender::DeviceState dxRenderDeviceRender::GetDeviceState()
 {
 	HW.Validate();
-#if defined(USE_DX12)
-	const HRESULT _hr = HW.pDevice->GetDeviceRemovedReason();
-	if (FAILED(_hr))
-	{
-		HW.pDevice->ReportRemoval("device state");
-		return dsLost;
-	}
-#elif defined(USE_DX10) || defined(USE_DX11)
+#if   defined(USE_DX10) || defined(USE_DX11)
     HRESULT _hr = HW.m_pSwapChain->Present(0, DXGI_PRESENT_TEST);
 
 	if (FAILED(_hr))
@@ -490,17 +480,6 @@ void dxRenderDeviceRender::WaitFrame(bool game_frame)
 	float wait_ms;
 	{
 		PROF_EVENT("Frame latency wait");
-#ifdef USE_DX12
-		// XeSS frame generation: XeLL's sleep is the only latency control it supports
-		if (framegen::latency_managed())
-		{
-			CTimer timer;
-			timer.Start();
-			framegen::frame_begin();
-			wait_ms = timer.GetElapsed_sec() * 1000.f;
-		}
-		else
-#endif
 		wait_ms = HW.WaitFrameLatency();
 	}
 	frame_pacing::frame_begin(wait_ms, game_frame);
@@ -516,9 +495,6 @@ void dxRenderDeviceRender::Begin()
 #ifdef USE_DX11
 	g_PerfOverlay.GpuFrameBegin();
 	frame_pacing::render_begin();
-#endif
-#ifdef USE_DX12
-	framegen::render_begin();
 #endif
 
 #if defined(USE_DX11)
@@ -579,13 +555,7 @@ void dxRenderDeviceRender::End()
 		PROF_EVENT("Async Screenshot", PROF_CAT(IO));
 		DoAsyncScreenshot();
 	}
-#ifdef USE_DX12
-	{
-		// Console screenshots of this frame: the back buffer is complete now
-		void dx12_take_pending_screenshots();
-		dx12_take_pending_screenshots();
-	}
-#elif defined(USE_DX11)
+#if   defined(USE_DX11)
 	{
 		void dx11_take_pending_screenshots();
 		dx11_take_pending_screenshots();
@@ -621,20 +591,6 @@ void dxRenderDeviceRender::End()
 		frame_pacing::present_begin();
 		g_PerfOverlay.PresentBegin();
 #endif
-#ifdef USE_DX12
-		// The frame's commands go to the queue, then the swap chain presents
-		framegen::skip_frame();
-		// Reflex's present markers (Screen Space Shaders 24's Streamline) where the swap chain presents: on the
-		// recording side, a frame after the main thread when threaded
-		const sl::FrameToken* pcl_frame = Device.PCL_currentFrame;
-		HW.pContext->Present(HW.m_pSwapChain, present_interval, present_flags, [pcl_frame](bool start) {
-			if (pcl_frame)
-				slPCLSetMarker(start ? sl::PCLMarker::ePresentStart : sl::PCLMarker::ePresentEnd, *pcl_frame);
-		});
-		framegen::after_present();
-		if (record)
-			record->presented = true;
-#else
         Device.SetStreamlineMarker(sl::PCLMarker::ePresentStart);
 		const HRESULT hr = HW.m_pSwapChain->Present(present_interval, present_flags);
         Device.SetStreamlineMarker(sl::PCLMarker::ePresentEnd);
@@ -645,17 +601,12 @@ void dxRenderDeviceRender::End()
 		if (ps_r__gpu_timeline)
 			gpu_timeline::frame_presented();
 #endif
-#endif
 #ifdef USE_DX11
 		g_PerfOverlay.PresentEnd();
 		HW.m_FrameWaitOwed = true;
 		frame_pacing::present_end();
 #endif
 	}
-#ifdef USE_DX12
-	else
-		HW.pContext->EndFrame(); // a frame drawn without presenting (second viewport) still goes to the GPU
-#endif
 	if (record)
 		record->present[1] = CPU::QPC();
 #else //!USE_DX10 || USE_DX11

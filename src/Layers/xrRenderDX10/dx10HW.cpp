@@ -301,11 +301,6 @@ void CHW::DestroyD3D()
 extern u32 g_screenmode;
 #if defined(USE_DX11)
 extern int ps_r4_swap_wait;     // r4_frame_pacing.cpp
-#ifdef USE_DX12
-extern int ps_r__dx12_threaded; // xrRender_console.cpp
-extern int ps_r__dx12_gpu_pacing; // xrRender_console.cpp
-#include "../xrRenderPC_R4/r4_framegen.h"
-#endif
 extern int ps_r4_frame_latency;
 #endif
 
@@ -554,30 +549,7 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     // Create the device
     //	DX10 don't need it?
 	//u32 GPU		= selectGPU();
-#if defined(USE_DX12)
-    // D3D12 device and queue on the adapter of the window's monitor; the swap chain goes on the queue
-    pDevice = dx12::Device::Create(m_pAdapter, Core.ParamsData.test(ECoreParams::dxgi_dbg));
-    if (!pDevice)
-    {
-        Msg("Failed to initialize graphics hardware: D3D12 device creation failed (feature level 11_0 required)");
-        xrLogger::FlushLog();
-        MessageBox(NULL, "Failed to initialize Direct3D 12.\nPlease update the graphics driver or use the DX11 executable.", "Error!",
-            MB_OK | MB_ICONERROR);
-        TerminateProcess(GetCurrentProcess(), 0);
-    }
-    pDevice->GetImmediateContext(&pContext);
-    FeatureLevel = D3D_FEATURE_LEVEL_11_0;
-    CreateSwapChain();
-    pAnnotation = pContext;
-    pContext->SetThreaded(ps_r__dx12_threaded != 0);
-    {
-        // Pipelines of earlier runs created again in the background; the new ones added
-        string_path cache;
-        FS.update_path(cache, "$app_data_root$", "shaders_cache\\dx12_pipelines.bin");
-        pDevice->StartPipelineCache(cache);
-    }
-    R = S_OK;
-#elif defined(USE_DX11)
+#if   defined(USE_DX11)
     D3D_FEATURE_LEVEL pFeatureLevels[] = {
         D3D_FEATURE_LEVEL_11_1,
         D3D_FEATURE_LEVEL_11_0,
@@ -738,13 +710,7 @@ UINT CHW::SwapChainFlags() const
 
 void CHW::CreateSwapChain()
 {
-#if defined(USE_DX12)
-    // FSR frame generation (r4_framegen): AMD's frame interpolation swap chain in place of DXGI's
-    if (!framegen::create_swap_chain(m_pFactory, pDevice->Queue(), m_hWnd, &m_ChainDesc, &m_ChainDescFullscreen, &m_pSwapChain))
-        R_CHK(m_pFactory->CreateSwapChainForHwnd(pDevice->Queue(), m_hWnd, &m_ChainDesc, &m_ChainDescFullscreen, NULL, &m_pSwapChain));
-#else
     R_CHK(m_pFactory->CreateSwapChainForHwnd(pDevice, m_hWnd, &m_ChainDesc, &m_ChainDescFullscreen, NULL, &m_pSwapChain));
-#endif
 
 
     // setup colorspace
@@ -777,11 +743,6 @@ void CHW::CreateSwapChain()
 
 void CHW::DestroySwapChain()
 {
-#if defined(USE_DX12)
-    framegen::shutdown();
-    if (pDevice)
-        pDevice->ReleaseBackBuffers();
-#endif
     if (m_hFrameLatency)
     {
         CloseHandle(m_hFrameLatency);
@@ -789,9 +750,6 @@ void CHW::DestroySwapChain()
     }
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
-#if defined(USE_DX12)
-    framegen::release(); // XeSS frame generation: its context and the native swap chain, once nothing holds its proxy
-#endif
 }
 
 void CHW::SetupFrameLatency()
@@ -835,14 +793,6 @@ float CHW::WaitFrameLatency()
     if (!m_hFrameLatency || !m_FrameWaitOwed)
         return 0.f;
     m_FrameWaitOwed = false;
-#if defined(USE_DX12)
-    // Paced by the GPU's progress instead (r__dx12_gpu_pacing): vkd3d-proton releases the waitable object as its
-    // present thread retires presents, and with the recording worker in between the frame starts came in pairs (12 and
-    // 21 ms with the GPU at an even 16.4): the game's time steps, and with them motion, juddered. Frame generation's
-    // swap chain paces its own presents: its waitable object stays
-    if (ps_r__dx12_gpu_pacing && pContext && !framegen::active())
-        return pContext->WaitGpuFrame(UINT(clampr(ps_r4_frame_latency, 1, 3)));
-#endif
     CTimer timer;
     timer.Start();
     WaitForSingleObject(m_hFrameLatency, 1000); // a timeout never stalls the game
@@ -852,11 +802,6 @@ float CHW::WaitFrameLatency()
 
 void CHW::DestroyDevice()
 {
-#if defined(USE_DX12)
-    // The swap chain is presented where the context records (its worker thread): nothing queued while it changes
-    if (pContext)
-        pContext->Synchronize();
-#endif
     //	Destroy state managers
     StateManager.Reset();
     RSManager.ClearStateArray();
@@ -886,9 +831,6 @@ void CHW::DestroyDevice()
 
         if (Core.ParamsData.test(ECoreParams::dxgi_old)) {
 #ifdef USE_DX11
-#ifdef USE_DX12
-            pDevice->ReleaseBackBuffers();
-#endif
             const auto& cd = m_ChainDesc;
             CHK_DX(m_pSwapChain->ResizeBuffers(
                 cd.BufferCount,
@@ -903,12 +845,7 @@ void CHW::DestroyDevice()
     }
 #ifdef USE_DX11
     DestroySwapChain();
-#ifdef USE_DX12
-    pAnnotation = nullptr; // the device's context
-    pContext = nullptr;
-#else
     _RELEASE(pContext);
-#endif
 #else
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
@@ -920,7 +857,7 @@ void CHW::DestroyDevice()
     _SHOW_REF("DeviceREF:", HW.pDevice);
     _RELEASE(HW.pDevice);
 
-#if defined(USE_DX11) && !defined(USE_DX12)
+#if defined(USE_DX11)
     _RELEASE(pAnnotation);
 #endif
 
@@ -936,11 +873,6 @@ void CHW::DestroyDevice()
 //////////////////////////////////////////////////////////////////////
 void CHW::Reset(HWND hwnd)
 {
-#if defined(USE_DX12)
-    // The swap chain is presented where the context records (its worker thread): nothing queued while it changes
-    if (pContext)
-        pContext->Synchronize();
-#endif
 #if defined(USE_DX11)
     DXGI_SWAP_CHAIN_DESC1&           cd    = m_ChainDesc;
     DXGI_SWAP_CHAIN_FULLSCREEN_DESC& cd_fs = m_ChainDescFullscreen;
@@ -1031,10 +963,6 @@ void CHW::Reset(HWND hwnd)
     _RELEASE(pBaseRT);
 
 #if defined(USE_DX11)
-#if defined(USE_DX12)
-    if (m_pSwapChain)
-        pDevice->ReleaseBackBuffers();
-#endif
     if (!m_pSwapChain)
         CreateSwapChain();
     else
@@ -1260,11 +1188,6 @@ extern void unregister_reshade();
 
 void CHW::OnAppActivate()
 {
-#if defined(USE_DX12)
-    // The swap chain is presented where the context records (its worker thread): nothing queued while it changes
-    if (pContext)
-        pContext->Synchronize();
-#endif
 #if defined(USE_DX11)
     BOOL is_windowed = m_ChainDescFullscreen.Windowed;
 #elif defined(USE_DX10)
@@ -1287,9 +1210,6 @@ void CHW::OnAppActivate()
 
         const auto& cd = m_ChainDesc;
 
-#ifdef USE_DX12
-        pDevice->ReleaseBackBuffers();
-#endif
         m_pSwapChain->ResizeBuffers(
             cd.BufferCount,
             cd.Width,
@@ -1307,11 +1227,6 @@ void CHW::OnAppActivate()
 
 void CHW::OnAppDeactivate()
 {
-#if defined(USE_DX12)
-    // The swap chain is presented where the context records (its worker thread): nothing queued while it changes
-    if (pContext)
-        pContext->Synchronize();
-#endif
 #if defined(USE_DX11)
     BOOL is_windowed = m_ChainDescFullscreen.Windowed;
 #elif defined(USE_DX10)
@@ -1336,9 +1251,6 @@ void CHW::OnAppDeactivate()
 
         const auto& cd = m_ChainDesc;
 
-#ifdef USE_DX12
-        pDevice->ReleaseBackBuffers();
-#endif
         m_pSwapChain->ResizeBuffers(
             cd.BufferCount,
             cd.Width,
@@ -1650,11 +1562,6 @@ void CHW::UpdateViews()
 
     // Create a render target view
 	//R_CHK	(pDevice->GetRenderTarget			(0,&pBaseRT));
-#if defined(USE_DX12)
-    // The device wraps the swap chain's buffers; the base RT view follows the current one
-    R_CHK(pDevice->AttachSwapChain(m_pSwapChain));
-    R_CHK(pDevice->CreateBackBufferRTV(&pBaseRT));
-#else
     ID3DTexture2D* pBuffer;
 	R = m_pSwapChain->GetBuffer(0, __uuidof( ID3DTexture2D), (LPVOID*)&pBuffer);
     R_CHK(R);
@@ -1662,7 +1569,6 @@ void CHW::UpdateViews()
     R = pDevice->CreateRenderTargetView(pBuffer, NULL, &pBaseRT);
     pBuffer->Release();
     R_CHK(R);
-#endif
 
     //	Create Depth/stencil buffer
     //	HACK: DX10: hard depth buffer format

@@ -563,9 +563,7 @@ void CRenderTarget::phase_ssfx_water_waves()
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
 	// Generate mip-maps
-#ifndef USE_DX12 // no mip generation in the D3D12 backend
 	HW.pContext->GenerateMips(rt_ssfx_water_waves->pTexture->get_SRView());
-#endif
 	
 	set_viewport_size(HW.pContext, w, h);
 };

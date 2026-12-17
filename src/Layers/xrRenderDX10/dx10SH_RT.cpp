@@ -146,9 +146,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount, bool m
 
 	CHK_DX(HW.pDevice->CreateTexture2D( &desc, NULL, &pSurface ));
 	HW.stats_manager.increment_stats_rtarget(pSurface);
-#ifdef USE_DX12
-	pSurface->m_debug_name = Name; // r__dx12_trace
-#endif
 	dx10_set_debug_name(pSurface, Name);
 	// OK
 #ifdef DEBUG
