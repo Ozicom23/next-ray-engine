@@ -82,8 +82,9 @@ on the same machine, medians of 3 to 5 runs. The video above is from an older ve
 ### Steam Deck
 <p align="center"><a href="https://www.youtube.com/watch?v=iWOeuRe3ifY"><img src="docs/img/steam_deck_video.jpg" width="720" alt="Video: STALKER GAMMA with neXt-Ray on a Steam Deck (opens on YouTube)"></a></p>
 
-Full textures fit, see above. The Steam Deck preset (Options > Video > Advanced) lowers the settings whose loss is hard
-to see on the 800p screen; turning it off puts your values back. Setup: the [Steam Deck guide](docs/steam-deck/README.md).
+The video is from an older version (GAMMA 0.9.5). Full textures fit, see above. The Steam Deck preset (Options > Video >
+Advanced) lowers the settings whose loss is hard to see on the 800p screen; turning it off puts your values back. It
+is being reworked for GAMMA 0.9.5.1 (Screen Space Shaders 24). Setup: the [Steam Deck guide](docs/steam-deck/README.md).
 
 ### Performance overlay
 <p align="center"><img src="docs/img/performance_overlay.png" width="720" alt="The detailed performance overlay: FPS, frame times, CPU, GPU and memory, the GPU passes, the Lua time of each mod and script loading times"></p>
