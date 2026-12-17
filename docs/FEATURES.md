@@ -92,3 +92,9 @@ the shader ones.
 | `mouse_filter` | 0: smooths uneven mouse input (macOS) |
 
 Crash reports go to `appdata\logs\crash_<date>.txt` and name the script and mod at fault.
+
+## Remote console
+For scripted tests: start the game with `-dbg -remote_console`. It runs the commands written to
+`appdata/remote_cmd.txt` (one per line) and writes its state to `appdata/remote_status.txt`. Extra commands:
+`rc_wait <s>`, `rc_wait_level <s>`, `rc_clear`, `rc_silent_level_changers 1`. `tools/remote_console.sh` wraps it
+(launch, load a save, send commands, time a level transition).

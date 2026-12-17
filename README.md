@@ -47,11 +47,11 @@ neXt-Ray is not part of GAMMA: please don't report its problems to GAMMA's suppo
 
 ## Features
 
-### General optimization
+### More fps, smoother frames
 <p align="center"><img src="docs/img/engine_comparison.png" width="900" alt="The same place on GAMMA's engine and on neXt-Ray, with the performance overlay of each"></p>
 
-The same place with the same settings (1720x1046, full textures, no upscaler) on GAMMA 0.9.5.1's
-engine and on neXt-Ray, on a Mac (averages of 7 screenshots over 30 s):
+Same place and settings (1720x1046, full textures, no upscaler), GAMMA 0.9.5.1's engine against neXt-Ray, on a Mac
+(averages of 7 screenshots over 30 s):
 
 | | GAMMA engine | neXt-Ray | |
 |---|---|---|---|
@@ -59,52 +59,42 @@ engine and on neXt-Ray, on a Mac (averages of 7 screenshots over 30 s):
 | 1% low FPS | 60 | 77 | +28% |
 | CPU time per frame | 9.36 ms | 8.07 ms | -14% |
 | Draw calls | 3900 | 2485 | -36% |
-| Triangles | 2.90 M | 2.45 M | -16% |
 | VRAM | 10.94 GB | 3.36 GB | -69% |
 
-For the same picture neXt-Ray needs a third fewer draw calls (hidden objects are skipped), a seventh less CPU time per
-frame and about a third of the video memory. On the Steam Deck the difference decides whether the game runs at all:
-with full textures GAMMA's engine fills the Deck's graphics memory while loading this save and stops.
+GPU occlusion culling, tree batching, cached shadows, multithreaded culling, A-Life work spread over several frames,
+background Lua garbage collection and a faster LuaJIT. The heaviest scripts and shaders of GAMMA's mods run cheaper
+versions, without touching the mods' files. The picture stays the same.
 
-GPU occlusion culling, tree batching, cached shadows, multithreaded culling, background Lua garbage collection, a
-faster LuaJIT and A-Life work spread over several frames. The heaviest scripts and shaders of GAMMA's mods run
-cheaper versions, without touching the mods' files. The image stays the same.
+### A third of the video memory
+Textures load at full size only when they are drawn, and the sky textures of GAMMA's weathers (about 4 GB, every
+weather and hour) only when the weather needs them. Above that's 3.36 GB instead of 10.94 GB. On the Steam Deck it
+decides whether the game runs at all: with full textures GAMMA's engine fills the Deck's memory while loading a save.
+Both are also offered to Modded Exes
+([pull request](https://github.com/themrdemonized/xray-monolith/pull/956)).
 
-### Faster game startup, level transitions (fade to black) and loading
-<p align="center"><a href="docs/img/transition_comparison.mp4"><img src="docs/img/transition_comparison.gif" width="720" alt="The same level transition on GAMMA's engine (28.7 s) and on neXt-Ray (12.8 s)"></a></p>
+### Faster loading and level transitions
+<p align="center"><a href="docs/img/transition_comparison.mp4"><img src="docs/img/transition_comparison.gif" width="720" alt="The same level transition on GAMMA's engine and on neXt-Ray"></a></p>
 
-Up to ~2.5x faster loading on level transitions, with no loading screen (measured on GAMMA 0.9.5). Above: the same transition on GAMMA's
-engine (28.7 s) and on neXt-Ray (12.8 s), from the fade to black to the new level on screen.
+Level transitions fade to black instead of a loading screen and take about a third of the time: 9 s instead of 25 s
+from Army Warehouses to Garbage. Loading a save from the game's start: 36 s instead of 51 s. Both on a Mac with
+GAMMA 0.9.5.1, medians of 3 to 5 runs.
 
-Starting the game is about 2x faster too: from launch to a loaded save takes ~150 s on GAMMA's engine and ~76 s on
-neXt-Ray on the same machine (launch to the main menu 107 s against 56 s, loading the save 42 s against 20 s).
-
-### Texture streaming
-Textures load when they are needed instead of all at once: in the comparison above the game uses 3.36 GB of video
-memory instead of 10.94 GB. How much it saves depends on the location.
-
-### Steam Deck preset
+### Steam Deck
 <p align="center"><a href="https://www.youtube.com/watch?v=iWOeuRe3ifY"><img src="docs/img/steam_deck_video.jpg" width="720" alt="Video: STALKER GAMMA with neXt-Ray on a Steam Deck (opens on YouTube)"></a></p>
 
-<p align="center"><sub>Actual performance and quality are higher: Steam's recording takes a hit on both.</sub></p>
-
-One switch for the Steam Deck (Options > Video > Advanced) that lowers the settings whose loss is hard to see on its
-800p screen: smaller shadow maps, distant sun shadows redrawn less often, ambient occlusion and reflections at half
-resolution, fewer shadow and indirect light samples, 8x anisotropic filtering. Turning it off puts your previous
-values back. With it and FSR Balanced, a flight over the Cordon village runs at about 50 fps on the Deck.
+Full textures fit, see above. The Steam Deck preset (Options > Video > Advanced) lowers the settings whose loss is hard
+to see on the 800p screen; turning it off puts your values back. With it and FSR Balanced, a flight over the Cordon
+village runs at about 48 fps. Setup: the [Steam Deck guide](docs/steam-deck/README.md).
 
 ### Performance overlay
-<p align="center"><img src="docs/img/performance_overlay.png" width="720" alt="The detailed performance overlay on a Steam Deck: FPS, frame times, CPU, GPU and memory on the left with the GPU passes below, the Lua time of each mod and script loading times on the right"></p>
+<p align="center"><img src="docs/img/performance_overlay.png" width="720" alt="The detailed performance overlay: FPS, frame times, CPU, GPU and memory, the GPU passes, the Lua time of each mod and script loading times"></p>
 
-A built-in overlay with FPS, frame times, CPU and GPU time and video memory (`perf_overlay compact`, `graph` or
-`detailed` in the console). `perf_overlay_mods` adds the Lua time of each mod per frame and how long each took to load.
+FPS, frame times, CPU and GPU time and video memory (`perf_overlay compact`, `graph` or `detailed` in the console).
+`perf_overlay_mods` adds the Lua time of each mod per frame and how long each took to load.
 
 ### Upscaling
-Screen Space Shaders 24's own AMD FSR 3 and NVIDIA DLSS, set in its menu: MCM > Screen Space Shaders > Upscalers.
-neXt-Ray has no upscaler or frame generation of its own for now: they ran on its DX12 renderer, which is out since 0.3.0.
-
-**DLSS on Linux (Proton):** add `PROTON_ENABLE_NVAPI=1` to the game's Steam launch options
-(`PROTON_ENABLE_NVAPI=1 %command%`). Without it the DLSS option isn't offered in game.
+Screen Space Shaders 24's FSR 3 and DLSS: MCM > Screen Space Shaders > Upscalers. For DLSS on Linux (Proton), add
+`PROTON_ENABLE_NVAPI=1 %command%` to the game's Steam launch options.
 
 ### Gamepad (in progress)
 Every button can be rebound in Options > Modded Exes > Controls > Gamepad.
@@ -115,13 +105,7 @@ Every button can be rebound in Options > Modded Exes > Controls > Gamepad.
 
 ## More
 - [Features](docs/FEATURES.md): the full list, with console commands and defaults
-
-## Remote console
-
-For scripted tests: start the game with `-dbg -remote_console`. It runs the commands written to
-`appdata/remote_cmd.txt` (one per line) and writes its state to `appdata/remote_status.txt`. Extra commands:
-`rc_wait <s>`, `rc_wait_level <s>`, `rc_clear`, `rc_silent_level_changers 1`. `tools/remote_console.sh` wraps it
-(launch, load a save, send commands, time a level transition).
+- [Steam Deck guide](docs/steam-deck/README.md), [Mac guide](docs/mac/README.md)
 
 ## License
 
