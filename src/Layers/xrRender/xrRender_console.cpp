@@ -200,7 +200,6 @@ int ps_r__tf_Anisotropic = 8;
 float ps_r__tf_Mipbias = 0.0f;
 // Extra texture LOD bias while an upscaler renders below output resolution: log2(render / output).
 // Set by the renderer, added to r__tf_mipbias for scene materials (G-buffer passes).
-float r__upscaler_mip_bias = 0.0f;
 // R1
 float ps_r1_ssaLOD_A = 64.f;
 float ps_r1_ssaLOD_B = 48.f;
@@ -685,7 +684,7 @@ class CCC_ShaderStalls : public IConsole_Command
 public:
 	CCC_ShaderStalls(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
 	virtual void Execute(LPCSTR) { shader_progress::stall_report(); }
-	virtual void Info(TInfo& I) { xr_strcpy(I, "shader compiles and D3D12 pipeline creations the main thread waited for, to the log"); }
+	virtual void Info(TInfo& I) { xr_strcpy(I, "shader compiles the main thread waited for, to the log"); }
 	virtual void Save(IWriter*) {}
 };
 

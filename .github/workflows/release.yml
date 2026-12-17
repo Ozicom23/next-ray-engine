@@ -1,4 +1,4 @@
-# Player release: the DX11 AVX exe with its crash report symbols, Streamline's DLLs, a current shader compiler and the engine's
+# Player release: the DX11 AVX exe with its crash report symbols, a current shader compiler and the engine's
 # gamedata, as one zip laid out like the Anomaly folder (README, Install). Push a tag named v<version> (e.g. v0.2.0) to
 # start it. It creates a DRAFT GitHub Release with neXt-Ray-<version>.zip and neXt-Ray-<version>-pdb.zip (debug symbols,
 # not needed to play): check the files and the notes on the Releases page, then press "Publish release".
@@ -80,13 +80,12 @@ jobs:
         copy-item -path "./_build/_game/bin_dbg/*.exe" -destination "./package/bin"
         copy-item -path "./_build/_game/bin_dbg/*.sym" -destination "./package/bin" -erroraction silentlycontinue
         copy-item -path "./compressor/${{ env.PACK_GAMEDATA_NAME }}" -destination "./package/db/mods"
-        # Screen Space Shaders 24: Streamline's DLLs (the exes link sl.interposer.dll), and a current shader compiler next to
-        # the exes: the 2013 d3dcompiler_47 of Proton and Wine prefixes (Steam Deck, macOS) can't compile Atmospherics 2.69
-        copy-item -path "./src/lib/sl.*.dll" -destination "./package/bin"
+        # A current shader compiler next to the exes: the 2013 d3dcompiler_47 of Proton and Wine prefixes (Steam Deck,
+        # macOS) can't compile Atmospherics 2.69. Streamline's DLLs come with GAMMA
         copy-item -path "${env:ProgramFiles(x86)}/Windows Kits/10/Redist/D3D/x64/d3dcompiler_47.dll" -destination "./package/bin"
         new-item -path "./package_pdb/bin" -itemtype directory -force
         copy-item -path "./_build/_game/bin_dbg/*.pdb" -destination "./package_pdb/bin"
-        foreach ($f in "AnomalyDX11AVX.exe", "sl.interposer.dll", "d3dcompiler_47.dll") {
+        foreach ($f in "AnomalyDX11AVX.exe", "d3dcompiler_47.dll") {
           if (!(Test-Path "./package/bin/$f")) { throw "missing $f" }
         }
         foreach ($f in "AnomalyDX11AVX.sym") {
@@ -108,7 +107,7 @@ jobs:
 
         neXt-Ray is not part of GAMMA: please don't report its problems to GAMMA's support, open an issue here instead.
 
-        Credits: themrdemonized's Modded Exes (xray-monolith). NVIDIA Streamline (c) NVIDIA Corporation.
+        Credits: themrdemonized's Modded Exes (xray-monolith).
         "@
         $notes = ($notes -split "`n" | foreach-object { $_ -replace "^        ", "" }) -join "`n"
         set-content -path notes.md -value $notes -encoding utf8

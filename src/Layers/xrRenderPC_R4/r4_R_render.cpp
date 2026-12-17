@@ -32,16 +32,6 @@ void CRender::render_menu()
 	RCache.set_Stencil(FALSE);
 	RCache.set_ColorWriteEnable();
 
-	// Upscaler: rt_Generic_0/1 are at render resolution, draw the menu UI straight to the
-	// output (without the distortion effect) instead of squeezing it into the smaller targets
-	if (Target->upscale_enabled())
-	{
-		Target->u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, HW.pBaseRT, NULL, NULL, HW.pBaseZB);
-		rmNormal();
-		g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
-		return;
-	}
-
 	// Main Render
 	{
         Target->u_setrt(RImplementation.o.ssfx_core ? Target->rt_sceneAA : Target->rt_Generic_0, 0, 0, HW.pBaseZB); // LDR RT
@@ -57,15 +47,15 @@ void CRender::render_menu()
 	}
 
 	// Actual Display
-	Target->u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
+	Target->u_setrt(Device.dwWidth, Device.dwHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
 	RCache.set_Shader(Target->s_menu);
 	RCache.set_Geometry(Target->g_menu);
 
 	Fvector2 p0, p1;
 	u32 Offset;
 	auto C = color_rgba(255, 255, 255, 255);
-	float _w = float(Device.dwRenderWidth);
-	float _h = float(Device.dwRenderHeight);
+	float _w = float(Device.dwWidth);
+	float _h = float(Device.dwHeight);
 	float d_Z = EPS_S;
 	float d_W = 1.f;
 	p0.set(.5f / _w, .5f / _h);
@@ -116,12 +106,8 @@ void CRender::Render()
 
     Device.dwWidth = Device.Target_Width;
     Device.dwHeight = Device.Target_Height;
-    if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
-    {
-    	Device.dwRenderWidth = Device.dwWidth;
-    	Device.dwRenderHeight = Device.dwHeight;
-    	RCache.constants_epoch++;
-    }
+    if (RImplementation.o.ssfx_core)
+    	RCache.constants_epoch++; // per-frame constants (screen_res) again for the new size
 
 	rmNormal();
 
@@ -138,7 +124,7 @@ void CRender::Render()
 	if (!(g_pGameLevel && g_hud)
 		|| bMenu)
 	{
-		Target->u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
+		Target->u_setrt(Device.dwWidth, Device.dwHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
 		return;
 	}
 
@@ -155,12 +141,8 @@ void CRender::Render()
 
     Device.dwWidth = Device.Real_Width;
     Device.dwHeight = Device.Real_Height;
-    if (RImplementation.o.ssfx_core) // our passes read the render size; per-frame constants (screen_res) again
-    {
-    	Device.dwRenderWidth = Device.dwWidth;
-    	Device.dwRenderHeight = Device.dwHeight;
-    	RCache.constants_epoch++;
-    }
+    if (RImplementation.o.ssfx_core)
+    	RCache.constants_epoch++; // per-frame constants (screen_res) again for the new size
 
 	if ((Device.dwFrame % (u32)ps_r__tex_evict_interval) == 0)
 		dxRenderDeviceRender::Instance().Resources->EvictStalledTextures();
@@ -229,7 +211,7 @@ void CRender::Render()
     if (RImplementation.o.ssfx_motionvectors)
     {
         PIX_EVENT(SSFX_MOTION_VECTORS);
-        Target->u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, 0, 0, Target->rt_ssfx_motion_vectors->pRT, 0);
+        Target->u_setrt(Device.dwWidth, Device.dwHeight, 0, 0, Target->rt_ssfx_motion_vectors->pRT, 0);
 
         FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
         HW.pContext->ClearRenderTargetView(Target->rt_ssfx_motion_vectors->pRT, ColorRGBA);
@@ -245,7 +227,7 @@ void CRender::Render()
 
 	if (ps_r2_ls_flags.test(R2FLAG_TERRAIN_PREPASS))
 	{
-		Target->u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, NULL, NULL, NULL, !RImplementation.o.dx10_msaa ? HW.pBaseZB : Target->rt_MSAADepth->pZRT);
+		Target->u_setrt(Device.dwWidth, Device.dwHeight, NULL, NULL, NULL, !RImplementation.o.dx10_msaa ? HW.pBaseZB : Target->rt_MSAADepth->pZRT);
 	}
 
 	//******* Main render :: PART-0	-- first
@@ -268,7 +250,7 @@ void CRender::Render()
 		Target->disable_aniso();
 		// Scene depth without HUD, for the occlusion culling of a later frame
 		if (hiz_frame)
-			hiz::capture(HW.pBaseZB, Device.mFullTransform, Device.dwRenderWidth, Device.dwRenderHeight);
+			hiz::capture(HW.pBaseZB, Device.mFullTransform, Device.dwWidth, Device.dwHeight);
 	}
 
 	//  Redotix99: for 3D Shader Based Scopes 	

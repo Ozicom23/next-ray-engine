@@ -228,8 +228,7 @@ function on_xml_read()
 			end
 		end
 
-		-- Upscaling (upscaler, its mode, DLSS preset, FSR sharpness, frame generation) at the end of Video > Basic, next
-		-- to the resolution; the performance overlay and the Deck preset below SMAA in Video > Advanced
+		-- The performance overlay and the Deck preset below SMAA in Video > Advanced
 		local basic, advanced = nil, nil
 		for _, top in ipairs(ui_options.options) do
 			if top.id == "video" and top.gr then

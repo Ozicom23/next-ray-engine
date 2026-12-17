@@ -27,8 +27,8 @@ static void ApplyTexgen(const Fmatrix& mVP)
 		0.5f, 0.5f, 0.0f, 1.0f
 	};
 #else	//	USE_DX10
-	float _w = float(RDEVICE.dwRenderWidth);
-	float _h = float(RDEVICE.dwRenderHeight);
+	float _w = float(RDEVICE.dwWidth);
+	float _h = float(RDEVICE.dwHeight);
 	float o_w = (.5f / _w);
 	float o_h = (.5f / _h);
 	Fmatrix mTexelAdjust =

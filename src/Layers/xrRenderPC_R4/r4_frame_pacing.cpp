@@ -128,7 +128,7 @@ namespace frame_pacing
 	static u64 s_rec_start_qpc = 0;
 	static float s_rec_seconds = 0.f;
 	static u64 s_prev_present1 = 0;
-	// The swap chain's own present count over the recording: with frame generation it also counts the generated frames
+	// The swap chain's own present count over the recording
 	static UINT s_rec_presents0 = 0;
 	static bool s_rec_presents_ok = false;
 	static u32 s_rec_presents = 0;
@@ -544,7 +544,7 @@ namespace frame_pacing
 			w->w_printf("%s\r\n", n.c_str());
 		w->w_printf("recorded %.1f s, %u frames%s\r\n\r\n", seconds, all.n, s_rec_presents_ok ? "" : ", no present count");
 		if (s_rec_presents_ok && s_rec_presents_ms > 0.f)
-			w->w_printf("on the screen: %.1f fps (frame generation included)\r\n",
+			w->w_printf("on the screen: %.1f fps\r\n",
 				float(s_rec_presents) * 1000.f / s_rec_presents_ms);
 		for (const xr_string& l : lines)
 			w->w_printf("%s\r\n", l.c_str());
@@ -601,7 +601,7 @@ namespace frame_pacing
 			Msg("* [Frame pacing] %u frames in %.1f s: %.1f fps (average %.2f ms, median %.2f, 1%% low %.1f fps = %.2f ms, longest %.1f ms), frame to frame change %.2f ms, deviation %.2f ms, %u frames over twice the median",
 				n, seconds, 1000.f / c.mean, c.mean, c.median, 1000.f / c.low1, c.low1, c.longest, c.change, c.deviation, c.over2);
 		if (s_rec_presents_ok && s_rec_presents_ms > 0.f)
-			Msg("*   swap chain: %u presents in %.1f s, %.1f fps on the screen (frame generation included)", s_rec_presents,
+			Msg("*   swap chain: %u presents in %.1f s, %.1f fps on the screen", s_rec_presents,
 				s_rec_presents_ms / 1000.f, float(s_rec_presents) * 1000.f / s_rec_presents_ms);
 		const stats g = compute(gpu_iv);
 		if (g.n)

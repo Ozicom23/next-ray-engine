@@ -19,10 +19,6 @@ private:
 	u32 dwHeight;
 	u32 dwAccumulatorClearMark;
 
-	// Upscaler (r4_upscaler, in Screen Space Shaders 24's upscaling step) state
-	bool m_upscale_enabled;
-	u32 m_upscale_render_w, m_upscale_render_h;
-	u32 m_upscale_output_w, m_upscale_output_h;
 	// Post-process ping-pong (r4_post_pingpong): passes that draw the scene image into rt_Color and copied it back into
 	// rt_Generic_0 exchange the two targets' resources instead; post_chain_end copies once so both hold the result
 	bool m_post_chain = false;
@@ -591,11 +587,6 @@ public:
 	void phase_ui_3d_icons_postprocess();
 	void phase_pp();
 
-	// Upscaler: Screen Space Shaders 24 renders the scene at upscale_render_width() x upscale_render_height() and calls
-	// phase_upscale_sss where its own upscalers would run
-	bool upscale_enabled() const { return m_upscale_enabled; }
-	u32 upscale_render_width() const { return m_upscale_render_w; }
-	u32 upscale_render_height() const { return m_upscale_render_h; }
 
 	virtual void set_blur(float f) { param_blur = f; }
 	virtual void set_gray(float f) { param_gray = f; }

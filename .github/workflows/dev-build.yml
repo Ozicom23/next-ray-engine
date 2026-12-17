@@ -1,7 +1,7 @@
 # Fast development build: DX11-AVX only, no release.
 # Runs on pushes to master and dlss-* branches and can be started manually from the Actions tab.
-# Download the "dev_DX11-AVX" artifact from the run page: it contains bin/ (AnomalyDX11AVX.exe, Streamline's DLLs and a
-# current d3dcompiler_47.dll) and db/mods/00_modded_exes_gamedata.db0 (the engine's gamedata, GAMMA's shader patches in
+# Download the "dev_DX11-AVX" artifact from the run page: it contains bin/ (AnomalyDX11AVX.exe and a current
+# d3dcompiler_47.dll) and db/mods/00_modded_exes_gamedata.db0 (the engine's gamedata, GAMMA's shader patches in
 # it), laid out like the Anomaly folder. The exe's debug symbols (pdb, for crash analysis) are a separate artifact,
 # "dev_DX11-AVX_pdb".
 
@@ -76,9 +76,8 @@ jobs:
         new-item -path "./package_pdb/bin" -itemtype directory -force
         copy-item -path "./_build/_game/bin_dbg/*.pdb" -destination "./package_pdb/bin"
         copy-item -path "./compressor/${{ env.PACK_GAMEDATA_NAME }}" -destination "./package/db/mods"
-        # Screen Space Shaders 24: Streamline's DLLs (the exes link sl.interposer.dll), and a current shader compiler next to
-        # the exes: the 2013 d3dcompiler_47 of Proton and Wine prefixes (Steam Deck, macOS) can't compile Atmospherics 2.69
-        copy-item -path "./src/lib/sl.*.dll" -destination "./package/bin"
+        # A current shader compiler next to the exes: the 2013 d3dcompiler_47 of Proton and Wine prefixes (Steam Deck,
+        # macOS) can't compile Atmospherics 2.69. Streamline's DLLs come with GAMMA
         copy-item -path "${env:ProgramFiles(x86)}/Windows Kits/10/Redist/D3D/x64/d3dcompiler_47.dll" -destination "./package/bin"
 
     - name: Upload package

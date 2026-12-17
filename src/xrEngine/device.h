@@ -58,11 +58,6 @@ class ENGINE_API CRenderDeviceData
 public:
 	u32 dwWidth;
 	u32 dwHeight;
-	// Size the renderer draws at. Equals dwWidth/dwHeight, except while an upscaler (DLSS/FSR) renders
-	// the 3D scene below output resolution. Only the renderer reads it: game logic runs in parallel
-	// with rendering and must keep seeing the real screen size in dwWidth/dwHeight.
-	u32 dwRenderWidth;
-	u32 dwRenderHeight;
 	u32 clientWidth;
 	u32 clientHeight;
 
@@ -72,9 +67,6 @@ public:
     u32 Real_Height;
 
     float Current_RenderScale = 1.0f;
-    // r4_upscaler running as Screen Space Shaders 24's upscaler (its render size, 0: not): Device_CalcUpscaling keeps it
-    // when ssfx_upscaler is off
-    u32 External_Upscale_Width = 0, External_Upscale_Height = 0;
 
     typedef enum Upscalers
     {
@@ -577,13 +569,7 @@ public:
             0.33f	// Ultra Performance
         */
 
-        if (ps_ssfx_upscaler == 0 && External_Upscale_Width)
-        {
-            Real_Width = External_Upscale_Width;
-            Real_Height = External_Upscale_Height;
-            Current_RenderScale = float(Real_Width) / float(Target_Width);
-        }
-        else if (ps_ssfx_upscaler == 0)
+        if (ps_ssfx_upscaler == 0)
         {
             Real_Width = Target_Width;
             Real_Height = Target_Height;
@@ -676,9 +662,6 @@ extern ENGINE_API float refresh_rate;
 #endif // ECO_RENDER
 
 extern ENGINE_API bool g_bBenchmark;
-// Set by the renderer while an upscaler (DLSS / FSR) is active: second viewport (3D scope) frames don't overwrite
-// the previous-frame camera, so motion vectors of the next main frame stay valid
-extern ENGINE_API bool g_svp_keep_main_prev;
 // Set by the renderer while the performance overlay needs the engine frame timers (rs_stats collects them too)
 extern ENGINE_API bool g_stats_gather_timers;
 extern ENGINE_API float g_msg_loop_ms;

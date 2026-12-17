@@ -259,7 +259,6 @@ void CPerfOverlay::Draw()
 
 	// Refresh the numbers 4 times per second
 	m_refresh_ms += frame_ms;
-	m_presents_ms += frame_ms;
 	if (m_refresh_ms >= 250.f || m_show_fps <= 0.f)
 	{
 		m_refresh_ms = 0.f;
@@ -336,8 +335,6 @@ void CPerfOverlay::Draw()
 			ImGui::Text("%4.0f FPS   %5.2f ms   1%% low %4.0f", m_show_fps, m_show_frame_ms, m_show_low_fps);
 		else
 			ImGui::Text("%4.0f FPS   %5.2f ms   1%% low    -", m_show_fps, m_show_frame_ms);
-		if (m_show_screen_fps > 0.f)
-			ImGui::Text("%4.0f FPS on screen with frame generation", m_show_screen_fps);
 
 		if (m_show_gpu_ms > 0.f)
 		{
@@ -510,17 +507,15 @@ namespace shader_progress
 			max_us = 0;
 		}
 	};
-	static stall_sum s_stall_compile, s_stall_wait, s_stall_pipeline;
+	static stall_sum s_stall_compile, s_stall_wait;
 
 	void stall_compile(float ms) { s_stall_compile.add(ms); }
 	void stall_wait(float ms) { s_stall_wait.add(ms); }
-	void stall_pipeline(float ms) { s_stall_pipeline.add(ms); }
 
 	void stall_report()
 	{
 		s_stall_compile.report("shaders compiled on the main thread:");
 		s_stall_wait.report("waits for pre-compiled shaders:");
-		s_stall_pipeline.report("D3D12 pipelines created at a draw:");
 	}
 
 	void compiled()

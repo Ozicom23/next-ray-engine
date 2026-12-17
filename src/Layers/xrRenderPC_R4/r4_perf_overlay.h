@@ -51,7 +51,7 @@ private:
 	u32 m_query_write = 0;
 	bool m_query_active = false;
 	bool m_queries_failed = false;
-	// Timestamps that never give a time (D3DMetal on macOS): the GPU time estimated from the DX12 queue's fences
+	// Timestamps that never give a time (D3DMetal on macOS)
 	u32 m_gpu_bad = 0;
 	bool m_gpu_good = false;
 	bool m_gpu_estimated = false;
@@ -74,10 +74,6 @@ private:
 	float m_show_frame_ms = 0.f;
 	float m_show_low_fps = 0.f;
 	bool m_in_menu = false;
-	// Frame generation: the swap chain's presents (rendered and generated frames) over the refresh interval
-	float m_show_screen_fps = 0.f;
-	float m_presents_ms = 0.f;
-	u32 m_presents = 0;
 	bool m_presents_valid = false;
 
 	// Engine timers shown in detailed mode: update, scheduler, objects, physics, AI, animation, render, calc, HOM
@@ -116,8 +112,8 @@ private:
 extern CPerfOverlay g_PerfOverlay;
 
 // Shader compilation progress (console: r4_shader_progress): a small window at the bottom of the screen while the
-// shaders of earlier runs are created in the background at the game start (DX11: the shader warm-up in r4.cpp, DX12:
-// the pipeline cache in dx12Pipeline.cpp), and for a few seconds after. Display-only: the menu and the game run on
+// shaders of earlier runs are created in the background at the game start (the shader warm-up in r4.cpp), and for a
+// few seconds after. Display-only: the menu and the game run on
 // meanwhile, but until it is done an effect drawn for the first time can still stutter once.
 namespace shader_progress
 {
@@ -126,15 +122,14 @@ namespace shader_progress
 	void step();
 	void end(bool completed);
 
-	// Any thread: a shader compiled from source (no cached variant) or a D3D12 pipeline created when first drawn,
+	// Any thread: a shader compiled from source (no cached variant) when first drawn,
 	// while the game runs. Shown as "Compiling shaders: N" while they keep coming and for a moment after
 	void compiled();
 
 	// stat_shader_stalls: the main thread's waits for shaders, any thread may report. A shader compiled from source,
-	// a wait for one a pre-compilation thread was compiling, a D3D12 pipeline created at its first draw (ms each)
+	// or a wait for one a pre-compilation thread was compiling (ms each)
 	void stall_compile(float ms);
 	void stall_wait(float ms);
-	void stall_pipeline(float ms);
 	// To the log, then counted anew
 	void stall_report();
 }

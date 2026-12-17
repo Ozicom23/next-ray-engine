@@ -27,8 +27,8 @@ IC u32 convert(float c)
 
 IC void MouseRayFromPoint(Fvector& direction, int x, int y, Fmatrix& m_CamMat)
 {
-	int halfwidth = Device.dwRenderWidth / 2;
-	int halfheight = Device.dwRenderHeight / 2;
+	int halfwidth = Device.dwWidth / 2;
+	int halfheight = Device.dwHeight / 2;
 
 	Ivector2 point2;
 	point2.set(x - halfwidth, halfheight - y);
@@ -51,8 +51,8 @@ IC void MouseRayFromPoint(Fvector& direction, int x, int y, Fmatrix& m_CamMat)
 extern int ps_r4_hdr10_on;
 
 #if defined(USE_DX11)
-// D3D12 renderer (and console screenshots of the D3D11 one, where D3DX11SaveTextureToMemory failed under Wine/macOS
-// and the shot was taken at the frame start, from an older swap chain buffer): no D3DX. The back buffer is read back through a staging copy and encoded here: JPEG with libjpeg
+// Console screenshots without D3DX (D3DX11SaveTextureToMemory failed under Wine/macOS and the shot was taken at the
+// frame start, from an older swap chain buffer). The back buffer is read back through a staging copy and encoded here: JPEG with libjpeg
 // (linked into the exe), PNG with stored deflate blocks, DDS (BC1/BC3 or 32-bit) and TGA written directly.
 #include <setjmp.h>
 #pragma push_macro("FAR")
@@ -66,7 +66,7 @@ extern "C" {
 #undef XMD_H
 #pragma pop_macro("FAR")
 
-namespace dx12_screenshot
+namespace raw_screenshot
 {
 	// Back buffer pixels to D3DCOLOR (0xAARRGGBB) with alpha killed, rows tightly packed
 	static bool convert(DXGI_FORMAT f, const u8* src, u32 pitch, u32 w, u32 h, u32* dst)
@@ -942,14 +942,14 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 			{
 				xr_vector<u32> pixels;
 				u32 w = 0, h = 0;
-				if (dx12_screenshot::read_back_buffer(pixels, w, h))
+				if (raw_screenshot::read_back_buffer(pixels, w, h))
 				{
 					xr_vector<u8> file;
 					if (ps_r_screenshot_token == 1)
-						dx12_screenshot::encode_png(pixels.data(), w, h, file);
-					if (ps_r_screenshot_token == 1 || dx12_screenshot::encode_jpeg(pixels.data(), w, h, file))
+						raw_screenshot::encode_png(pixels.data(), w, h, file);
+					if (ps_r_screenshot_token == 1 || raw_screenshot::encode_jpeg(pixels.data(), w, h, file))
 					{
-						dx12_screenshot::write_file("$screenshots$", buf, file);
+						raw_screenshot::write_file("$screenshots$", buf, file);
 						Msg("* Screenshot: %s", buf);
 					}
 				}
@@ -989,7 +989,7 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 		// Swap r and b, but don't kill alpha
 		{
 			u32* pPixel = (u32*)MappedData.pData;
-			u32* pEnd = pPixel + (Device.dwRenderWidth * Device.dwRenderHeight);
+			u32* pEnd = pPixel + (Device.dwWidth * Device.dwHeight);
 
 			for (; pPixel != pEnd; pPixel++)
 			{
@@ -998,8 +998,8 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 			}
 		}
 
-		u32* data = (u32*)xr_malloc(Device.dwRenderHeight * Device.dwRenderHeight * 4);
-		imf_Process(data, Device.dwRenderHeight, Device.dwRenderHeight, (u32*)MappedData.pData, Device.dwRenderWidth, Device.dwRenderHeight, imf_lanczos3);
+		u32* data = (u32*)xr_malloc(Device.dwHeight * Device.dwHeight * 4);
+		imf_Process(data, Device.dwHeight, Device.dwHeight, (u32*)MappedData.pData, Device.dwWidth, Device.dwHeight, imf_lanczos3);
 #ifdef USE_DX11
 		HW.pContext->Unmap(pTex, 0);
 #else
@@ -1010,9 +1010,9 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 
 		TGAdesc p;
 		p.format = IMG_24B;
-		p.scanlenght = Device.dwRenderHeight * 4;
-		p.width = Device.dwRenderHeight;
-		p.height = Device.dwRenderHeight;
+		p.scanlenght = Device.dwHeight * 4;
+		p.width = Device.dwHeight;
+		p.height = Device.dwHeight;
 		p.data = data;
 		p.maketga(*fs);
 		xr_free(data);
@@ -1034,7 +1034,7 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 	IDirect3DSurface9* pFB;
 	D3DLOCKED_RECT D;
 
-	HRESULT hr = HW.pDevice->CreateOffscreenPlainSurface(Device.dwRenderWidth, Device.dwRenderHeight, HW.DevPP.BackBufferFormat,
+	HRESULT hr = HW.pDevice->CreateOffscreenPlainSurface(Device.dwWidth, Device.dwHeight, HW.DevPP.BackBufferFormat,
 	                                                     D3DPOOL_SYSTEMMEM, &pFB, nullptr);
 	if (FAILED(hr)) return;
 
@@ -1046,7 +1046,7 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 
 	// Image processing (gamma-correct)
 	u32* pPixel = (u32*)D.pBits;
-	u32* pEnd = pPixel + (Device.dwRenderWidth * Device.dwRenderHeight);
+	u32* pEnd = pPixel + (Device.dwWidth * Device.dwHeight);
 
 	//	Kill alpha
 	for (; pPixel != pEnd; pPixel++)
@@ -1175,12 +1175,12 @@ void CRender::ScreenshotImpl(ScreenshotMode mode, LPCSTR name, CMemoryWriter* me
 			if (hr != D3D_OK) goto _end_;
 
 			// save
-			u32* data = (u32*)xr_malloc(Device.dwRenderHeight * Device.dwRenderHeight * 4);
-			imf_Process(data, Device.dwRenderHeight, Device.dwRenderHeight, (u32*)D.pBits, Device.dwRenderWidth, Device.dwRenderHeight,
+			u32* data = (u32*)xr_malloc(Device.dwHeight * Device.dwHeight * 4);
+			imf_Process(data, Device.dwHeight, Device.dwHeight, (u32*)D.pBits, Device.dwWidth, Device.dwHeight,
 			            imf_lanczos3);
-			p.scanlenght = Device.dwRenderHeight * 4;
-			p.width = Device.dwRenderHeight;
-			p.height = Device.dwRenderHeight;
+			p.scanlenght = Device.dwHeight * 4;
+			p.width = Device.dwHeight;
+			p.height = Device.dwHeight;
 			p.data = data;
 			p.maketga(*fs);
 			xr_free(data);
@@ -1236,7 +1236,7 @@ void CRender::ScreenshotAsyncEnd(CMemoryWriter& memory_writer)
 
 	{
 		u32* pPixel = (u32*)MappedData.pData;
-		u32* pEnd = pPixel + (Device.dwRenderWidth * Device.dwRenderHeight);
+		u32* pEnd = pPixel + (Device.dwWidth * Device.dwHeight);
 
 		//	Kill alpha and swap r and b.
 		for (; pPixel != pEnd; pPixel++)
@@ -1249,9 +1249,9 @@ void CRender::ScreenshotAsyncEnd(CMemoryWriter& memory_writer)
 			);
 		}
 
-		memory_writer.w(&Device.dwRenderWidth, sizeof(Device.dwRenderWidth));
-		memory_writer.w(&Device.dwRenderHeight, sizeof(Device.dwRenderHeight));
-		memory_writer.w(MappedData.pData, (Device.dwRenderWidth * Device.dwRenderHeight) * 4);
+		memory_writer.w(&Device.dwWidth, sizeof(Device.dwWidth));
+		memory_writer.w(&Device.dwHeight, sizeof(Device.dwHeight));
+		memory_writer.w(MappedData.pData, (Device.dwWidth * Device.dwHeight) * 4);
 	}
 
 #ifdef USE_DX11
@@ -1282,8 +1282,8 @@ void CRender::ScreenshotAsyncEnd(CMemoryWriter& memory_writer)
 	u32 rtWidth = Target->get_rtwidth();
 	u32 rtHeight = Target->get_rtheight();
 #else	//	RENDER != R_R1
-	u32 rtWidth = Device.dwRenderWidth;
-	u32 rtHeight = Device.dwRenderHeight;
+	u32 rtWidth = Device.dwWidth;
+	u32 rtHeight = Device.dwHeight;
 #endif	//	RENDER != R_R1
 
 	// Image processing (gamma-correct)
@@ -1368,8 +1368,8 @@ void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encodi
 	FS.update_path(fname, "$game_textures$", fname);
 
 	// Clamp image dimensions
-	int actual_width = Device.dwRenderWidth;
-	int actual_height = Device.dwRenderHeight;
+	int actual_width = Device.dwWidth;
+	int actual_height = Device.dwHeight;
 	int width = dimensions.x;
 	int height = dimensions.y;
 	clamp(width, 0, actual_width);
@@ -1481,8 +1481,8 @@ void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encodi
 	FS.update_path(fname, "$game_textures$", fname);
 
 	// Clamp image dimensions
-	int actual_width = Device.dwRenderWidth;
-	int actual_height = Device.dwRenderHeight;
+	int actual_width = Device.dwWidth;
+	int actual_height = Device.dwHeight;
 	int width = int(dimensions.x);
 	int height = int(dimensions.y);
 	clamp(width, 0, actual_width);
@@ -1513,7 +1513,7 @@ void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encodi
 	// Create temp-surface
 	IDirect3DSurface9* pFB;
 	D3DLOCKED_RECT D;
-	HRESULT hr = HW.pDevice->CreateOffscreenPlainSurface(Device.dwRenderWidth, Device.dwRenderHeight, HW.DevPP.BackBufferFormat,
+	HRESULT hr = HW.pDevice->CreateOffscreenPlainSurface(Device.dwWidth, Device.dwHeight, HW.DevPP.BackBufferFormat,
 		D3DPOOL_SYSTEMMEM, &pFB, nullptr);
 	if (FAILED(hr)) return;
 
@@ -1524,7 +1524,7 @@ void CRender::TakeScreenshot(LPCSTR path, Fvector2 dimensions, DxEncoding encodi
 	if (FAILED(hr)) goto _end_;
 	// Image processing (gamma-correct)
 	u32* pPixel = (u32*)D.pBits;
-	u32* pEnd = pPixel + (Device.dwRenderWidth * Device.dwRenderHeight);
+	u32* pEnd = pPixel + (Device.dwWidth * Device.dwHeight);
 	//	Kill alpha
 	for (; pPixel != pEnd; pPixel++)
 	{

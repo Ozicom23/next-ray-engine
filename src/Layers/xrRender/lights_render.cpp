@@ -613,8 +613,8 @@ void CRender::render_lights(light_Package& LP)
 						PIX_EVENT(ACCUM_VOLUMETRIC);
 #endif
 #ifdef USE_DX11
-						float w = float(Device.dwRenderWidth);
-						float h = float(Device.dwRenderHeight);
+						float w = float(Device.dwWidth);
+						float h = float(Device.dwHeight);
 
 						if (RImplementation.o.ssfx_volumetric)
 							Target->set_viewport_size(HW.pContext, w / RImplementation.o.volsize, h / RImplementation.o.volsize);

@@ -188,8 +188,8 @@ void CRenderTarget::u_stencil_optimize(eStencilOptimizeMode eSOM)
 	VERIFY(RImplementation.o.nvstencil);
 	//RCache.set_ColorWriteEnable	(FALSE);
 	u32 Offset;
-	float _w = float(Device.dwRenderWidth);
-	float _h = float(Device.dwRenderHeight);
+	float _w = float(Device.dwWidth);
+	float _h = float(Device.dwHeight);
 	u32 C = color_rgba(255, 255, 255, 255);
 	float eps = 0;
 	float _dw = 0.5f;
@@ -225,8 +225,8 @@ void CRenderTarget::u_stencil_optimize(eStencilOptimizeMode eSOM)
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(Fmatrix& m_Texgen)
 {
-	//float	_w						= float(Device.dwRenderWidth);
-	//float	_h						= float(Device.dwRenderHeight);
+	//float	_w						= float(Device.dwWidth);
+	//float	_h						= float(Device.dwHeight);
 	//float	o_w						= (.5f / _w);
 	//float	o_h						= (.5f / _h);
 	Fmatrix m_TexelAdjust =
@@ -255,8 +255,8 @@ void CRenderTarget::u_compute_texgen_jitter(Fmatrix& m_Texgen_J)
 	m_Texgen_J.mul(m_TexelAdjust, RCache.xforms.m_wvp);
 
 	// rescale - tile it
-	float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
-	float scale_Y = float(Device.dwRenderHeight) / float(TEX_jitter);
+	float scale_X = float(Device.dwWidth) / float(TEX_jitter);
+	float scale_Y = float(Device.dwHeight) / float(TEX_jitter);
 	//float	offset			= (.5f / float(TEX_jitter));
 	m_TexelAdjust.scale(scale_X, scale_Y, 1.f);
 	//m_TexelAdjust.translate_over(offset,	offset,	0	);
@@ -368,13 +368,8 @@ CRenderTarget::CRenderTarget()
 #endif // DEBUG
 
 	// Upscaler: every scene target below is built at the internal render resolution.
-	// Device.dwRenderWidth/dwRenderHeight (renderer-only, game code keeps reading dwWidth/dwHeight)
+	// Device.dwWidth/dwHeight (renderer-only, game code keeps reading dwWidth/dwHeight)
 	// are restored to the output resolution at the end of the constructor
-	Device.dwRenderWidth = Device.dwWidth;
-	Device.dwRenderHeight = Device.dwHeight;
-	m_upscale_enabled = false;
-	m_upscale_output_w = m_upscale_render_w = Device.dwWidth;
-	m_upscale_output_h = m_upscale_render_h = Device.dwHeight;
 
 	param_blur = 0.f;
 	param_gray = 0.f;
@@ -501,11 +496,10 @@ CRenderTarget::CRenderTarget()
 	}
 	//	NORMAL
 	{
-		// Render size: r4_upscaler's (dwRenderWidth) or, with Screen Space Shaders 24's own upscaler (ssfx_upscaler),
-		// its Real_Width. Only one of them runs at a time; without both all these sizes are the screen's
+		// Render size: Screen Space Shaders 24's upscaler (ssfx_upscaler) renders the scene at Real_Width
 		const bool ssfx_ups = ps_ssfx_upscaler > 0;
-		u32 w = ssfx_ups ? Device.Real_Width : Device.dwRenderWidth, h = ssfx_ups ? Device.Real_Height : Device.dwRenderHeight;
-		u32 w_target = ssfx_ups ? Device.Target_Width : m_upscale_output_w, h_target = ssfx_ups ? Device.Target_Height : m_upscale_output_h;
+		u32 w = ssfx_ups ? Device.Real_Width : Device.dwWidth, h = ssfx_ups ? Device.Real_Height : Device.dwHeight;
+		u32 w_target = ssfx_ups ? Device.Target_Width : Device.dwWidth, h_target = ssfx_ups ? Device.Target_Height : Device.dwHeight;
 		rt_Position.create(r2_RT_P, w, h, D3DFMT_A16B16G16R16F, SampleCount);
 
 		if (RImplementation.o.dx10_msaa)
@@ -571,8 +565,8 @@ CRenderTarget::CRenderTarget()
 
 		rt_dof.create(r2_RT_dof, w_target, h_target, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8);
 
-		// Copies of the backbuffer, always at output resolution (differs from w,h with DLSS)
-		const u32 out_w = m_upscale_output_w, out_h = m_upscale_output_h;
+		// Copies of the backbuffer, always at output resolution
+		const u32 out_w = Device.dwWidth, out_h = Device.dwHeight;
 		if (RImplementation.o.dx11_hdr10) {
 			rt_secondVP.create(r2_RT_secondVP, out_w, out_h, D3DFMT_A2R10G10B10, 1); //--#SM+#-- +SecondVP+ // NOTE: this is a hack to use DXGI R10G10B10A2_UNORM
 			rt_ui_pda.create(r2_RT_ui, out_w, out_h, D3DFMT_A2R10G10B10); // NOTE: this is a hack to use DXGI R10G10B10A2_UNORM
@@ -975,8 +969,8 @@ CRenderTarget::CRenderTarget()
 
 	//SMAA
 	{
-		u32 w = Device.dwRenderWidth;
-		u32 h = Device.dwRenderHeight;
+		u32 w = Device.dwWidth;
+		u32 h = Device.dwHeight;
 
 		rt_smaa_edgetex.create(r2_RT_smaa_edgetex, w, h, D3DFMT_A8R8G8B8);
 		rt_smaa_blendtex.create(r2_RT_smaa_blendtex, w, h, D3DFMT_A8R8G8B8);
@@ -1003,7 +997,7 @@ CRenderTarget::CRenderTarget()
 			FLOAT ColorRGBA[4] = { 127.0f / 255.0f, 127.0f / 255.0f, 127.0f / 255.0f, 127.0f / 255.0f };
 			HW.pContext->ClearRenderTargetView(rt_LUM_pool[it]->pRT, ColorRGBA);
 		}
-		u_setrt(Device.dwRenderWidth, Device.dwRenderHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
+		u_setrt(Device.dwWidth, Device.dwHeight, HW.pBaseRT,NULL,NULL, HW.pBaseZB);
 	}
 
 	// HBAO
@@ -1013,13 +1007,13 @@ CRenderTarget::CRenderTarget()
 		u32 h = 0;
 		if (RImplementation.o.ssao_half_data)
 		{
-			w = Device.dwRenderWidth / 2;
-			h = Device.dwRenderHeight / 2;
+			w = Device.dwWidth / 2;
+			h = Device.dwHeight / 2;
 		}
 		else
 		{
-			w = Device.dwRenderWidth;
-			h = Device.dwRenderHeight;
+			w = Device.dwWidth;
+			h = Device.dwHeight;
 		}
 
 		D3DFORMAT fmt = HW.Caps.id_vendor == 0x10DE ? D3DFMT_R32F : D3DFMT_R16F;
@@ -1030,7 +1024,7 @@ CRenderTarget::CRenderTarget()
 
 	//if (RImplementation.o.ssao_blur_on)
 	//{
-	//	u32		w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+	//	u32		w = Device.dwWidth, h = Device.dwHeight;
 	//	rt_ssao_temp.create			(r2_RT_ssao_temp, w, h, D3DFMT_G16R16F, SampleCount);
 	//	s_ssao.create				(b_ssao, "r2\\ssao");
 
@@ -1048,7 +1042,7 @@ CRenderTarget::CRenderTarget()
 	// HDAO
 	if (RImplementation.o.ssao_hdao && RImplementation.o.ssao_ultra)
 	{
-		u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
+		u32 w = Device.dwWidth, h = Device.dwHeight;
 		rt_ssao_temp.create(r2_RT_ssao_temp, w, h, D3DFMT_R16F, 1, true);
 		s_hdao_cs.create(b_hdao_cs, "r2\\ssao");
 		if (RImplementation.o.dx10_msaa)
@@ -1095,8 +1089,8 @@ CRenderTarget::CRenderTarget()
 		// Testure for async sreenshots
 		{
 			D3D_TEXTURE2D_DESC desc;
-			desc.Width = m_upscale_output_w; // copy of the backbuffer
-			desc.Height = m_upscale_output_h;
+			desc.Width = Device.dwWidth; // copy of the backbuffer
+			desc.Height = Device.dwHeight;
 			desc.MipLevels = 1;
 			desc.ArraySize = 1;
 			desc.SampleDesc.Count = 1;
@@ -1380,21 +1374,9 @@ CRenderTarget::CRenderTarget()
 	s_menu.create("distort");
 	g_menu.create(FVF::F_TL, RCache.Vertex.Buffer(), RCache.QuadIB);
 
-	// Upscaler: the targets after it are at output resolution
-	if (m_upscale_enabled)
-	{
-		Device.dwRenderWidth = m_upscale_output_w;
-		Device.dwRenderHeight = m_upscale_output_h;
-	}
-	g_svp_keep_main_prev = m_upscale_enabled;
-
-	// Sample scene textures as sharp as at output resolution (NVIDIA and AMD recommend log2(render / output)),
-	// applied by phase_scene_begin
-	r__upscaler_mip_bias = m_upscale_enabled ? log2f(float(m_upscale_render_w) / float(m_upscale_output_w)) : 0.f;
-
 	//
-	dwWidth = Device.dwRenderWidth;
-	dwHeight = Device.dwRenderHeight;
+	dwWidth = Device.dwWidth;
+	dwHeight = Device.dwHeight;
 }
 
 int ps_r4_post_pingpong = 1;
@@ -1486,7 +1468,6 @@ void CRenderTarget::phase_ui_3d_icons_postprocess()
 
 CRenderTarget::~CRenderTarget()
 {
-	g_svp_keep_main_prev = false;
 
 	_RELEASE(t_ss_async);
 
@@ -1634,8 +1615,8 @@ void CRenderTarget::reset_light_marker(bool bResetStencil)
 	if (bResetStencil)
 	{
 		u32 Offset;
-		float _w = float(Device.dwRenderWidth);
-		float _h = float(Device.dwRenderHeight);
+		float _w = float(Device.dwWidth);
+		float _h = float(Device.dwHeight);
 		u32 C = color_rgba(255, 255, 255, 255);
 		float eps = 0;
 		float _dw = 0.5f;

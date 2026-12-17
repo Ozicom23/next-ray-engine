@@ -46,7 +46,6 @@
 #pragma comment( lib, "d3dx9.lib" )
 
 ENGINE_API CRenderDevice Device;
-ENGINE_API bool g_svp_keep_main_prev = false;
 ENGINE_API bool g_stats_gather_timers = false;
 // stat_frame_pacing: window messages handled since the last frame and the time in the message loop (PeekMessage included:
 // Wine runs the low-level mouse hook that feeds DirectInput inside it), and the mouse events DirectInput gave the frame
@@ -603,13 +602,8 @@ void CRenderDevice::on_idle()
 
 	vCameraPosition_saved = vCameraPosition;
 	mFullTransform_saved = mFullTransform;
-	// Only the matrices that become next frame's mView_prev/mProject_prev are held on 3D scope frames;
-	// vCameraPosition_saved and mFullTransform_saved are this frame's camera for detail and culling threads
-	if (!(g_svp_keep_main_prev && m_SecondViewport.IsSVPFrame()))
-	{
-		mView_saved = mView;
-		mProject_saved = mProject;
-	}
+	mView_saved = mView;
+	mProject_saved = mProject;
 
 	STOP_PROFILE;
 
@@ -893,9 +887,9 @@ void CRenderDevice::FrameMove()
 		// Timer
 		float fPreviousFrameTime = Timer.GetElapsed_sec();
 		Timer.Start(); // previous frame
-		// r__frame_time_smoothing: the step is the mean of the last two frame intervals. The DX12 exe's frame starts can
-		// come in pairs (12 and 21 ms with the recording worker while the GPU shows a frame every 16.4 ms): motion
-		// stepped by them judders on an evenly paced screen. The mean follows the screen; the game's time falls behind
+		// r__frame_time_smoothing: the step is the mean of the last two frame intervals. Frame starts can come in
+		// uneven pairs (12 and 21 ms while the GPU shows a frame every 16.4 ms): motion stepped by them judders on an
+		// evenly paced screen. The mean follows the screen; the game's time falls behind
 		// the clock by half a frame at most
 		static float s_prev_frame_time = 0.f;
 		const float step = ps_frame_time_smoothing && s_prev_frame_time > 0.f ? 0.5f * (fPreviousFrameTime + s_prev_frame_time)
