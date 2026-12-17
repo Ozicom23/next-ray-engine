@@ -121,8 +121,6 @@ public:
 		// HDR10
 		u32 dx11_hdr10 : 1;
 
-		// Temporal upscaler in use (EUpscalerType)
-		u32 upscaler : 2;
 		
 		float forcegloss_v;
 	} o;
@@ -193,9 +191,6 @@ public:
 
 	bool m_bMakeAsyncSS;
 
-	bool upscale_sss = false; // r4_upscaler in Screen Space Shaders 24's path: its Halton jitter (CRenderTarget::m_upscale_sss)
-	u32 upscaler_check();
-	void upscaler_probe();
 
 	bool m_bFirstFrameAfterReset; // Determines weather the frame is the first after resetting device.
 	xr_vector<sun::cascade> m_sun_cascades;

@@ -1182,7 +1182,7 @@ static class ssfx_jitter : public R_constant_setup
         Fvector2 Jitter = {0,0}, Jitter_Prev = {0,0};
 
 #if defined(USE_DX11)
-		if (ps_ssfx_upscaler > 0 || RImplementation.upscale_sss)
+		if (ps_ssfx_upscaler > 0)
 		{
 			Jitter.x = (Device.HaltonJittering[Device.dwFrame % 72].x * 2) / Device.Real_Width;
 			Jitter.y = (Device.HaltonJittering[Device.dwFrame % 72].y * 2) / Device.Real_Height;
@@ -1304,12 +1304,7 @@ static class ssfx_upscaling_setup : public R_constant_setup
 {
     virtual void setup(R_constant* C)
     {
-        // r4_upscaler in SSS 24's path counts as its FSR for its shaders (render scale, no TAA)
-#if defined(USE_DX11)
-        const int mode = ps_ssfx_upscaler > 0 ? ps_ssfx_upscaler : (RImplementation.upscale_sss ? 1 : 0);
-#else
         const int mode = ps_ssfx_upscaler;
-#endif
         RCache.set_c(C, mode, Device.Current_RenderScale, ps_ssfx_taa.x, 0 ); // 0 NO - 1 FSR - 2 DLSS
     }
 }    binder_ssfx_upscaling_setup;

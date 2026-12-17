@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "r4_perf_overlay.h"
-#include "r4_upscaler.h"
 #include "r4_frame_pacing.h"
 #include "../../xrEngine/Stats.h"
 #include "../../xrEngine/IGame_Persistent.h"
@@ -21,7 +20,6 @@ CShaderProgressOverlay g_ShaderProgressOverlay;
 
 int ps_r4_shader_progress = 1;
 
-static const char* s_quality_names[] = { "Ultra Performance", "Performance", "Balanced", "Quality", "Native AA" };
 static const char* s_api = "DX11";
 
 bool CPerfOverlay::CreateQueries()
@@ -394,19 +392,11 @@ void CPerfOverlay::Draw()
 			}
 		}
 
-		CRenderTarget* target = RImplementation.Target;
-		CUpscaler* upscaler = GetUpscaler(RImplementation.o.upscaler);
-		if (target && upscaler && target->upscale_enabled())
-		{
-			const u32 q = _min(ps_r4_upscaler_quality, u32(upscaler_quality_native));
-			extern float ps_r4_upscaler_scale;
-			string32 custom;
-			if (ps_r4_upscaler_scale > 0.f && q != upscaler_quality_native)
-				xr_sprintf(custom, "Custom %.2f", float(target->upscale_render_width()) / float(_max(Device.dwWidth, 1u)));
-			ImGui::Text("%s   %s %s   %ux%u -> %ux%u", s_api, upscaler->Name(),
-			            ps_r4_upscaler_scale > 0.f && q != upscaler_quality_native ? custom : s_quality_names[q],
-			            target->upscale_render_width(), target->upscale_render_height(), Device.dwWidth, Device.dwHeight);
-		}
+		// Screen Space Shaders 24's upscaler (ssfx_upscaler): its render size
+		if (ps_ssfx_upscaler > 0)
+			ImGui::Text("%s   %s %u%%   %ux%u -> %ux%u", s_api, ps_ssfx_upscaler == Device.Upscalers::DLSS ? "DLSS" : "FSR",
+			            u32(Device.Current_RenderScale * 100.f + 0.5f), Device.Real_Width, Device.Real_Height,
+			            Device.Target_Width, Device.Target_Height);
 		else
 			ImGui::Text("%s   Native   %ux%u", s_api, Device.dwWidth, Device.dwHeight);
 

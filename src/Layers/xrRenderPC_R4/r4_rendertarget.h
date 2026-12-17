@@ -20,13 +20,9 @@ private:
 	u32 dwAccumulatorClearMark;
 
 	// Upscaler (r4_upscaler, in Screen Space Shaders 24's upscaling step) state
-	class CUpscaler* m_upscaler;
 	bool m_upscale_enabled;
-	bool m_upscale_reset;
 	u32 m_upscale_render_w, m_upscale_render_h;
 	u32 m_upscale_output_w, m_upscale_output_h;
-	u32 m_upscale_last_frame;
-	Fvector m_upscale_last_cam;
 	// Post-process ping-pong (r4_post_pingpong): passes that draw the scene image into rt_Color and copied it back into
 	// rt_Generic_0 exchange the two targets' resources instead; post_chain_end copies once so both hold the result
 	bool m_post_chain = false;
@@ -600,8 +596,6 @@ public:
 	bool upscale_enabled() const { return m_upscale_enabled; }
 	u32 upscale_render_width() const { return m_upscale_render_w; }
 	u32 upscale_render_height() const { return m_upscale_render_h; }
-	bool phase_upscale_sss(); // r4_upscaler in Screen Space Shaders 24's path (m_upscale_sss)
-	bool m_upscale_sss = false; // r4_upscaler runs as Screen Space Shaders 24's upscaler (o.ssfx_core, ssfx_upscaler off)
 
 	virtual void set_blur(float f) { param_blur = f; }
 	virtual void set_gray(float f) { param_gray = f; }

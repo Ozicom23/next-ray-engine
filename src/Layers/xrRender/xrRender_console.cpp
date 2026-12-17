@@ -128,7 +128,7 @@ xr_token dlsspreset_token[] = {
 
 
 u32 ps_r_upscaler_token = 0;
-xr_token ssfx_upscaler_token[] /* Screen Space Shaders 24's ssfx_upscaler (r4_upscaler has upscaler_token) */ = {
+xr_token ssfx_upscaler_token[] = {
     { "off", 0 },
     { "fsr", 1 },
     { "dlss", 2 },
@@ -366,45 +366,6 @@ int   ps_r4_hdr10_on              = 0;	    // r4-only, default = off
 int   ps_r4_hdr10_colorspace      = 2;      // r4-only, default = Rec.2020
 
 
-// Temporal upscaling: DLSS / FSR / XeSS (r4-only; XeSS in the DX12 renderer)
-u32   ps_r4_upscaler              = 0;      // r4-only, applied with vid_restart
-xr_token upscaler_token[] = {
-	{ "off", 0 },
-	{ "dlss", 1 },
-	{ "fsr", 2 },
-	{ "xess", 3 }, // DX12 renderer only
-	{ 0, 0 }
-};
-u32   ps_r4_upscaler_quality      = 3;      // r4-only, applied with vid_restart
-float ps_r4_upscaler_scale        = 0.f;    // r4-only: custom render scale per axis (0 = the quality mode's), vid_restart
-xr_token upscaler_quality_token[] = {
-	{ "ultra_performance", 0 },
-	{ "performance", 1 },
-	{ "balanced", 2 },
-	{ "quality", 3 },
-	{ "native", 4 },
-	{ 0, 0 }
-};
-// r4-only, DLSS model for every quality mode (NGX render preset), applied when the feature is created (vid_restart):
-// default = NVIDIA's choice per mode (K for DLAA/quality/balanced, M performance, L ultra performance); j/k transformer
-// (K the best image, J a little less ghosting with more flicker), l/m the lighter ones for performance modes
-u32   ps_r4_dlss_preset           = 0;
-xr_token dlss_preset_token[] = {
-	{ "default", 0 },
-	{ "j", 10 },
-	{ "k", 11 },
-	{ "l", 12 },
-	{ "m", 13 },
-	{ 0, 0 }
-};
-float ps_r4_fsr_sharpness         = 0.3f;   // r4-only, FSR RCAS sharpening, 0 = off
-// r4-only, FSR 3.1 stability tuning: velocity factor, shading change scale, accumulation added per frame,
-// min disocclusion accumulation (AMD defaults 1, 1, 0.333, -0.333)
-Fvector4 ps_r4_fsr_tuning         = { 1.f, 1.f, 1.f, 1.f }; // AMD defaults 1,1,0.333,-0.333 shimmer on thin geometry (wires, fences)
-int   ps_r4_fsr_debug_view        = 0;      // r4-only, FSR's on-screen debug view of its internal buffers
-int   ps_r4_fsr_fp16              = 1;      // r4-only, FSR shaders with 16-bit math (min16float), applied on vid_restart
-Fvector4 ps_r4_upscaler_signs     = { 1, 1, 1, 1 }; // r4-only, debug: motion vector x/y and jitter x/y sign multipliers
-
 // Performance overlay (r4-only)
 u32 ps_perf_overlay = 0; // 0 off, 1 compact, 2 compact with the frame time graph, 3 detailed (saved by name)
 xr_token perf_overlay_token[] = {
@@ -429,8 +390,6 @@ xr_token perf_overlay_pos_token[] = {
 	{ "bottom_right", 3 },
 	{ 0, 0 }
 };
-int   ps_r4_dlss_log              = 0;      // r4-only, forward NGX log into the engine log, needs vid_restart
-u32   ps_r4_upscaler_available    = 0;      // r4-only, set by the renderer at startup: bit 0 DLSS, bit 1 FSR, bit 2 XeSS
 
 int   ps_r4_hdr10_tonemapper   		   = 0;    // r4-only, default = ACES (Narkowicz)
 int   ps_r4_hdr10_tonemap_mode 		   = 1;	   // r4-only, default = Color
@@ -709,30 +668,6 @@ public:
 
 // Read-only list of the upscalers this GPU supports ("dlss,fsr", "fsr" or ""), for the options menu.
 // Not saved to user.ltx; unknown to other renderers and older exes, where scripts get nil
-class CCC_UpscalerAvailable : public IConsole_Command
-{
-public:
-	CCC_UpscalerAvailable(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; }
-	virtual void Execute(LPCSTR args)
-	{
-		TStatus s;
-		Status(s);
-		Msg("- %s: %s", cName, s[0] ? s : "none");
-	}
-	virtual void Status(TStatus& S)
-	{
-		S[0] = 0;
-		if (ps_r4_upscaler_available & 1)
-			xr_strcat(S, "dlss");
-		if (ps_r4_upscaler_available & 2)
-			xr_strcat(S, S[0] ? ",fsr" : "fsr");
-		if (ps_r4_upscaler_available & 4)
-			xr_strcat(S, S[0] ? ",xess" : "xess");
-	}
-	virtual void Info(TInfo& I) { xr_strcpy(I, "upscalers supported on this GPU (read-only)"); }
-	virtual void Save(IWriter*) {}
-};
-
 #ifdef USE_DX11
 #include "../xrRenderPC_R4/r4_gpu_memory.h"
 #include "../xrRenderPC_R4/r4_perf_overlay.h"
@@ -2172,16 +2107,6 @@ void xrRender_initconsole()
     CMD4(CCC_Float,   "r4_hdr10_pda_intensity",   &ps_r4_hdr10_pda_intensity,      0.1, 2);
 	CMD4(CCC_Integer, "r4_hdr10_on", 			  &ps_r4_hdr10_on, 				     0, 1);
 
-	CMD3(CCC_Token,   "r4_upscaler",              &ps_r4_upscaler,                   upscaler_token);
-	CMD3(CCC_Token,   "r4_upscaler_quality",      &ps_r4_upscaler_quality,           upscaler_quality_token);
-	CMD4(CCC_Float,   "r4_upscaler_scale",        &ps_r4_upscaler_scale,             0.f, 0.95f); // 0 = the quality mode's; vid_restart
-	CMD3(CCC_Token,   "r4_dlss_preset",           &ps_r4_dlss_preset,                dlss_preset_token); // vid_restart
-	CMD4(CCC_Float,   "r4_fsr_sharpness",         &ps_r4_fsr_sharpness,              0.f, 1.f);
-	CMD4(CCC_Vector4, "r4_fsr_tuning",            &ps_r4_fsr_tuning, Fvector4().set(0, 0, 0, -1), Fvector4().set(1, 8, 1, 1));
-	CMD4(CCC_Integer, "r4_fsr_debug_view",        &ps_r4_fsr_debug_view,             0, 1);
-	CMD4(CCC_Integer, "r4_fsr_fp16",              &ps_r4_fsr_fp16,                   0, 1);
-	CMD4(CCC_Vector4, "r4_upscaler_signs",        &ps_r4_upscaler_signs, Fvector4().set(-1, -1, -1, -1), Fvector4().set(1, 1, 1, 1));
-	CMD4(CCC_Integer, "r4_dlss_log",              &ps_r4_dlss_log,                   0, 2);
 #if defined(USE_DX11)
 	CMD3(CCC_Token,   "perf_overlay",             &ps_perf_overlay,                  perf_overlay_token);
 	CMD3(CCC_Token,   "perf_overlay_pos",         &ps_perf_overlay_pos,              perf_overlay_pos_token);
@@ -2191,7 +2116,6 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r4_tree_instancing", &ps_r4_tree_instancing, 0, 1);
 	CMD4(CCC_Integer, "r4_gpu_passes_split", &ps_r4_gpu_passes_split, 0, 1);
 	CMD1(CCC_ShaderStalls, "stat_shader_stalls");
-	CMD1(CCC_UpscalerAvailable, "r4_upscaler_available");
 	CMD1(CCC_GpuMemoryStats,    "stat_gpu_memory");
 	CMD1(CCC_GpuPassStats,      "stat_gpu_passes");
 	CMD4(CCC_DbgShadowSkip, "r4_dbg_shadow_skip", &ps_r4_dbg_shadow_skip, 0, 7);

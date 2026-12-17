@@ -34,7 +34,6 @@
 
 #include "../xrRender/dxRenderDeviceRender.h"
 #include "../xrRender/xrRender_console.h"
-#include "r4_upscaler.h"
 
 #include <D3DX10Tex.h>
 
@@ -373,56 +372,9 @@ CRenderTarget::CRenderTarget()
 	// are restored to the output resolution at the end of the constructor
 	Device.dwRenderWidth = Device.dwWidth;
 	Device.dwRenderHeight = Device.dwHeight;
-	m_upscaler = GetUpscaler(RImplementation.o.upscaler);
 	m_upscale_enabled = false;
-	m_upscale_reset = true;
 	m_upscale_output_w = m_upscale_render_w = Device.dwWidth;
 	m_upscale_output_h = m_upscale_render_h = Device.dwHeight;
-	m_upscale_last_frame = 0;
-	m_upscale_last_cam.set(0.f, 0.f, 0.f);
-
-	RImplementation.upscale_sss = false;
-	Device.External_Upscale_Width = Device.External_Upscale_Height = 0;
-	// The device set SSS 24's render size at the reset from the previous renderer's upscaler (External_Upscale_*): with
-	// ours off now (r4_upscaler or the SSS menu switched it off) the scene rendered at that smaller size into full size
-	// targets, a broken picture until the next restart (NVIDIA PC, DLSS -> off). Full size unless an upscaler sets it
-	if (ps_ssfx_upscaler <= 0)
-	{
-		Device.Real_Width = Device.Target_Width;
-		Device.Real_Height = Device.Target_Height;
-		Device.Current_RenderScale = 1.f;
-	}
-	// Only in Screen Space Shaders 24's upscaling step, and not while SSS 24's own upscaler (ssfx_upscaler) is on
-	if (m_upscaler && (!RImplementation.o.ssfx_core || RImplementation.o.dx10_msaa || ps_ssfx_upscaler > 0))
-	{
-		if (!RImplementation.o.ssfx_core)
-			Msg("! %s: off, it needs Screen Space Shaders 24", m_upscaler->Name());
-		m_upscaler = nullptr;
-	}
-	if (m_upscaler)
-	{
-		u32 quality = ps_r4_upscaler_quality;
-		m_upscaler->GetRenderSizeAndMode(m_upscale_output_w, m_upscale_output_h, quality, m_upscale_render_w, m_upscale_render_h);
-		if (m_upscaler->CreateFeature(m_upscale_render_w, m_upscale_render_h, m_upscale_output_w, m_upscale_output_h, quality))
-		{
-			m_upscale_enabled = true;
-			Device.dwRenderWidth = m_upscale_render_w;
-			Device.dwRenderHeight = m_upscale_render_h;
-			// Screen Space Shaders 24 renders the scene at Real_Width and calls phase_upscale_sss where its own
-			// upscalers would run
-			m_upscale_sss = true;
-			RImplementation.upscale_sss = true;
-			Device.Real_Width = Device.External_Upscale_Width = m_upscale_render_w;
-			Device.Real_Height = Device.External_Upscale_Height = m_upscale_render_h;
-			Device.Current_RenderScale = float(m_upscale_render_w) / float(m_upscale_output_w);
-		}
-		else
-		{
-			m_upscaler = nullptr;
-			m_upscale_render_w = m_upscale_output_w;
-			m_upscale_render_h = m_upscale_output_h;
-		}
-	}
 
 	param_blur = 0.f;
 	param_gray = 0.f;
@@ -1534,8 +1486,6 @@ void CRenderTarget::phase_ui_3d_icons_postprocess()
 
 CRenderTarget::~CRenderTarget()
 {
-	if (m_upscaler)
-		m_upscaler->ReleaseFeature();
 	g_svp_keep_main_prev = false;
 
 	_RELEASE(t_ss_async);

@@ -389,9 +389,6 @@
     <ClInclude Include="..\xrRender\occRasterizer.h">
       <Filter>Visibility\HOM Occlusion</Filter>
     </ClInclude>
-    <ClInclude Include="r4_upscaler.h">
-      <Filter>Core_Target</Filter>
-    </ClInclude>
     <ClInclude Include="r4_perf_overlay.h">
       <Filter>Core_Target</Filter>
     </ClInclude>
@@ -1116,9 +1113,6 @@
       <Filter>Core_Target</Filter>
     </ClCompile>
     <ClCompile Include="r4_rendertarget_phase_occq.cpp">
-      <Filter>Core_Target</Filter>
-    </ClCompile>
-    <ClCompile Include="r4_upscaler.cpp">
       <Filter>Core_Target</Filter>
     </ClCompile>
     <ClCompile Include="r4_perf_overlay.cpp">

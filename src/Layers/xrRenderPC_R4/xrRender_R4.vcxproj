@@ -571,7 +571,6 @@
     <ClInclude Include="r4_tex_stream.h" />
     <ClInclude Include="r4_sun_receivers.h" />
     <ClInclude Include="r4_frame_pacing.h" />
-    <ClInclude Include="r4_upscaler.h" />
     <ClInclude Include="r4_rendertarget.h" />
     <ClInclude Include="r4_rendertarget_wallmarks.h" />
     <ClInclude Include="R_Backend_LOD.h" />
@@ -805,7 +804,6 @@
     <ClCompile Include="r4_tex_stream.cpp" />
     <ClCompile Include="r4_sun_receivers.cpp" />
     <ClCompile Include="r4_frame_pacing.cpp" />
-    <ClCompile Include="r4_upscaler.cpp" />
     <ClCompile Include="r4_rendertarget_phase_PP.cpp" />
     <ClCompile Include="r4_rendertarget_phase_rain.cpp" />
     <ClCompile Include="r4_rendertarget_phase_scene.cpp" />

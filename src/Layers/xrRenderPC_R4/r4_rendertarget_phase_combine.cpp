@@ -646,7 +646,7 @@ void CRenderTarget::phase_combine()
         }
         set_viewport_size(HW.pContext, Device.dwWidth, Device.dwHeight);
 
-        if ((ps_ssfx_upscaler <= Device.Upscalers::NONE && !m_upscale_sss) || RImplementation.o.dx10_msaa)
+        if (ps_ssfx_upscaler <= Device.Upscalers::NONE || RImplementation.o.dx10_msaa)
         {
             if (RImplementation.o.ssfx_taa && ps_ssfx_taa.x > 0)
             {
@@ -669,10 +669,6 @@ void CRenderTarget::phase_combine()
 
             switch (ps_ssfx_upscaler)
             {
-            case Device.Upscalers::NONE: // r4_upscaler (DLSS, FSR, XeSS)
-                if (!phase_upscale_sss())
-                    HW.pContext->CopyResource(RImplementation.Target->rt_sceneAA->pSurface, RImplementation.Target->rt_Generic_0->pSurface);
-                break;
             case Device.Upscalers::FSR:
                 phase_ssfx_fsr();
                 phase_ssfx_dlss_sharp();

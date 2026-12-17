@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "r4_rendertarget.h"
-#include "r4_upscaler.h"
 
 void CRenderTarget::u_calc_tc_noise(Fvector2& p0, Fvector2& p1)
 {
@@ -172,58 +171,3 @@ void CRenderTarget::phase_pp()
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
-// r4_upscaler under Screen Space Shaders 24 (m_upscale_sss): SSS 24 renders the scene at its render size (Real_Width,
-// set from r4_upscaler_quality) with its Halton jitter, and calls this where its own upscalers (ssfx_upscaler) would
-// run: the same inputs as its FSR 3 (rt_Generic_0, rt_tempzb, its motion vectors), the result into rt_sceneAA. SSS 24
-// draws the HUD stencil, the 3DSS lenses and the rest after it at output resolution
-bool CRenderTarget::phase_upscale_sss()
-{
-	if (!m_upscale_sss || !m_upscaler)
-		return false;
-	PIX_EVENT(phase_upscale_sss);
-
-	if (Device.dwFrame - m_upscale_last_frame > 4 || Device.vCameraPosition.distance_to(m_upscale_last_cam) > 10.f)
-		m_upscale_reset = true;
-	static bool s_after_precache = false;
-	if (Device.dwPrecacheFrame || s_after_precache)
-		m_upscale_reset = true;
-	s_after_precache = Device.dwPrecacheFrame != 0;
-
-	const Fmatrix& P = Device.mProject;
-	const float q = P._33;
-	const Fvector2& j = Device.HaltonJittering[Device.dwFrame % 72];
-
-	UpscalerEvalParams p = {};
-	p.color = rt_Generic_0->pSurface;
-	p.output = rt_sceneAA->pSurface;
-	p.depth = rt_tempzb->pSurface;
-	p.motion = rt_ssfx_motion_vectors->pSurface;
-	p.jitter_x = j.x * ps_r4_upscaler_signs.z;
-	// SSS 24 offsets the projection by (2 jx / w, 2 jy / h) in clip space (ssfx_jitter): clip space y points up, our
-	// upscalers take the jitter with +y down
-	p.jitter_y = -j.y * ps_r4_upscaler_signs.w;
-	p.mv_scale_x = -float(Device.Real_Width) * ps_r4_upscaler_signs.x;
-	p.mv_scale_y = -float(Device.Real_Height) * ps_r4_upscaler_signs.y;
-	p.render_w = Device.Real_Width;
-	p.render_h = Device.Real_Height;
-	p.output_w = Device.Target_Width;
-	p.output_h = Device.Target_Height;
-	p.reset = m_upscale_reset;
-	p.frame_time_ms = Device.fTimeDelta * 1000.f;
-	p.camera_near = -P._43 / q;
-	p.camera_far = -P._43 / (q - 1.f);
-	p.camera_fov_y = 2.f * atanf(1.f / P._22);
-	p.sharpness = ps_r4_fsr_sharpness;
-
-	bool done = false;
-	RCache.OnFrameEnd();
-	{
-		PIX_EVENT(upscaler_evaluate);
-		done = m_upscaler->Evaluate(p);
-	}
-	RCache.OnFrameEnd();
-	m_upscale_reset = false;
-	m_upscale_last_frame = Device.dwFrame;
-	m_upscale_last_cam.set(Device.vCameraPosition);
-	return done;
-}

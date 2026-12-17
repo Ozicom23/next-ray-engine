@@ -718,7 +718,7 @@ namespace frame_pacing
 	{
 		// The settings as the recording starts: the result file takes them from here (written at the game's exit too,
 		// when the console is gone)
-		static const char* settings[] = { "vid_mode", "r4_upscaler", "r4_upscaler_quality", "r4_upscaler_scale", "r4_framegen",
+		static const char* settings[] = { "vid_mode", "ssfx_upscaler", "ssfx_upscaler_resolution",
 			"r__framelimit", "rs_v_sync", "texture_lod", "r4_sun_smap_scale", "r2_ls_squality", "ssfx_ao", "ssfx_ssr",
 			"ssfx_sss_quality", "ssfx_shadow_cascades", "r__detail_density", "r__detail_radius", "r__geometry_lod",
 			"r4_tree_instancing", "r4_tex_stream" };

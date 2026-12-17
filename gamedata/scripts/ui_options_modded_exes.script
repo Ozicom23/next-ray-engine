@@ -193,18 +193,6 @@ function on_xml_read()
 				})
 				need_init_opt_coder = true
 			end
-			-- The DX12 exe runs the same R4 renderer ("renderer_r4", shown as DX11): its entry is labelled DX12 there
-			local renderer = renderer_idx and basic.gr[renderer_idx]
-			local cont_base = renderer and renderer.content and renderer.content[1]
-			if type(cont_base) == "function" and get_console():get_string("r__dx12_threaded") then
-				renderer.content = {function(...)
-					local cont = cont_base(...)
-					for _, c in ipairs(cont or {}) do
-						if c[1] == "renderer_r4" then c[2] = "renderer_r4_dx12" end
-					end
-					return cont
-				end}
-			end
 		end
 
 		-- Persistent weather switch
@@ -269,70 +257,7 @@ function on_xml_read()
 			if not already_present then
 				local for_r4 = {ui_options.for_renderer, "renderer_r4"}
 
-				-- Only offer the upscalers this GPU supports ("dlss,fsr,xess", "fsr" or "");
-				-- nil when the engine doesn't report it (other renderers, older exes): offer both
-				local avail = get_console():get_string("r4_upscaler_available")
-				local upscaler_content = {{"off", "upscaler_off"}}
-				if not avail or string.find(avail, "dlss", 1, true) then
-					table.insert(upscaler_content, {"dlss", "upscaler_dlss"})
-				end
-				if not avail or string.find(avail, "fsr", 1, true) then
-					table.insert(upscaler_content, {"fsr", "upscaler_fsr"})
-				end
-				-- XeSS only where the engine reports it (the DX12 exe)
-				if avail and string.find(avail, "xess", 1, true) then
-					table.insert(upscaler_content, {"xess", "upscaler_xess"})
-				end
 				local rows = {
-					{
-						id           = "upscaler",
-						type         = "list",
-						val          = 0,
-						cmd          = "r4_upscaler",
-						content      = upscaler_content,
-						vid          = true,
-						precondition = for_r4,
-					},
-					{
-						id           = "upscaler_quality",
-						type         = "list",
-						val          = 0,
-						cmd          = "r4_upscaler_quality",
-						content      = {
-							{"native", "upscaler_native"},
-							{"quality", "upscaler_quality"},
-							{"balanced", "upscaler_balanced"},
-							{"performance", "upscaler_performance"},
-							{"ultra_performance", "upscaler_ultra_performance"},
-						},
-						vid          = true,
-						precondition = for_r4,
-					},
-					{
-						id           = "dlss_preset",
-						type         = "list",
-						val          = 0,
-						cmd          = "r4_dlss_preset",
-						content      = {
-							{"default", "dlss_preset_default"},
-							{"j", "dlss_preset_j"},
-							{"k", "dlss_preset_k"},
-							{"l", "dlss_preset_l"},
-							{"m", "dlss_preset_m"},
-						},
-						vid          = true,
-						precondition = for_r4,
-					},
-					{
-						id           = "fsr_sharpness",
-						type         = "track",
-						val          = 2,
-						cmd          = "r4_fsr_sharpness",
-						min          = 0,
-						max          = 1,
-						step         = 0.05,
-						precondition = for_r4,
-					},
 					{
 						id           = "perf_overlay",
 						type         = "list",
@@ -372,59 +297,9 @@ function on_xml_read()
 						precondition = for_r4,
 					},
 				}
-				-- DLSS preset only where DLSS can run; frame generation only in the DX12 exe (the command exists there).
 				-- Rows of commands the running exe doesn't have (an older exe with this script) are left out
-				for i = #rows, 1, -1 do
-					local row = rows[i]
-					if (row.id == "dlss_preset" and avail and not string.find(avail, "dlss", 1, true))
-						or (row.cmd and not get_console():get_string(row.cmd)) then
-						table.remove(rows, i)
-					end
-				end
-				-- Frame generation (the DX12 exe has the command): one list, off or which one. XeSS's only where the exe
-				-- reports XeSS (built with Intel's SDK). After the upscaler's rows, before the overlay's
-				if get_console():get_string("r4_framegen") then
-					local framegen_content = {{"off", "framegen_off"}, {"fsr", "framegen_fsr"}}
-					if avail and string.find(avail, "xess", 1, true) then
-						table.insert(framegen_content, {"xess", "framegen_xess"})
-					end
-					local at = #rows + 1
-					for i, row in ipairs(rows) do
-						if row.id == "perf_overlay" then
-							at = i
-							break
-						end
-					end
-					table.insert(rows, at, {
-						id           = "framegen",
-						type         = "list",
-						val          = 0,
-						cmd          = "r4_framegen",
-						content      = framegen_content,
-						vid          = true,
-						precondition = for_r4,
-					})
-				end
-				local in_basic = {upscaler = true, upscaler_quality = true, dlss_preset = true, fsr_sharpness = true, framegen = true}
-				-- Before GAMMA's lighting button, the page's last row: its row is shorter than the button, the next row
-				-- drawn over it
-				local basic_idx = #basic.gr + 1
-				for i, row in ipairs(basic.gr) do
-					if row.id == "lighting" then
-						basic_idx = i
-					end
-				end
-				-- Screen Space Shaders 24's MCM menu (Upscalers) is the upscaler switch: on DX11 its own upscalers, on DX12 it
-				-- drives ours. DX11 has no upscaler of ours at all
-				local sss_menu = not get_console():get_string("r__dx12_threaded") or getFS():exist("$game_scripts$", "ssfx_upscalers.script")
-				local by_sss = {upscaler = true, upscaler_quality = true, dlss_preset = true, fsr_sharpness = true}
 				for _, row in ipairs(rows) do
-					if sss_menu and by_sss[row.id] then
-						-- left out
-					elseif in_basic[row.id] then
-						table.insert(basic.gr, basic_idx, row)
-						basic_idx = basic_idx + 1
-					else
+					if not row.cmd or get_console():get_string(row.cmd) then
 						table.insert(advanced.gr, insert_idx, row)
 						insert_idx = insert_idx + 1
 					end
