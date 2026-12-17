@@ -2,36 +2,14 @@
 
 What neXt-Ray adds to Modded Exes, with the console commands and their defaults. Back to the [README](../README.md).
 
-## Upscaling
-DX12 only: DLSS 4, FSR 3.1 and XeSS as Screen Space Shaders 24's upscaler. SSS 24 renders the scene at the lower
-resolution and draws the scopes, PDA and overlays after it; it needs Screen Space Shaders 24 (GAMMA since December
-2026). Set it in SSS 24's own menu, MCM > Screen Space Shaders > Upscalers. On DX11 that menu runs SSS 24's own FSR and
-DLSS.
-
-| Command | Default | |
-|---|---|---|
-| `r4_upscaler` | `off` | `off`, `dlss`, `fsr`, `xess` |
-| `r4_upscaler_quality` | `quality` | `ultra_performance`, `performance`, `balanced`, `quality`, `native` |
-| `r4_upscaler_scale` | 0 | custom render scale, 0 = the quality mode's |
-| `r4_dlss_preset` | `default` | DLSS model preset |
-| `r4_fsr_fp16` | 1 | FSR with 16-bit math |
-
-## DirectX 12
-`AnomalyDX12AVX.exe`. DX11 (`AnomalyDX11AVX.exe`) stays for older PCs.
-
-| Command | Default | |
-|---|---|---|
-| `r4_framegen` | `off` | frame generation: `off`, `fsr`, `xess` (needs an upscaler) |
-| `r4_framegen_async` | 1 | FSR frame generation on the async compute queue |
-| `r4_shader_precompile` | 1 | the level's shaders compiled ahead after a settings change |
-| `r__frame_time_smoothing` | 1 | smoother frame times |
-
 ## Performance
 All on by default, same image.
 
 | Command | Default | |
 |---|---|---|
 | `r4_hiz_cull` | 1 | GPU occlusion culling |
+| `r4_shader_precompile` | 1 | the level's shaders compiled ahead after a settings change |
+| `r__frame_time_smoothing` | 1 | smoother frame times |
 | `r4_tree_instancing` | 1 | trees of the same model drawn together |
 | `r4_sun_caster_cull` | 1 | sun shadow caster culling |
 | `r4_sun_parallel_cull` | 1 | sun cascades culled in parallel |

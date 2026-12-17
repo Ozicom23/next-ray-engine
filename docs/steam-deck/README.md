@@ -58,21 +58,13 @@ neXt-Ray 0.3.0 needs GAMMA 0.9.5.1 with Screen Space Shaders 24 (installs and up
 The zip also brings a newer `d3dcompiler_47.dll` next to the exes: the one Wine and Proton provide can't compile
 Screen Space Shaders 24's weather shaders.
 
-## 5. Start the DX12 exe from Steam
+## 5. Start the game from Steam
 
-1. Start the Steam entry: Mod Organizer opens. Open the executables list (the gears icon) and select
-   `Anomaly (DX11-AVX)`: copy its Binary and Start in. Then Add, and fill in:
-   - Title: `Anomaly (DX12-AVX)`
-   - Binary: the copied path with `AnomalyDX11AVX.exe` changed to `AnomalyDX12AVX.exe`
-   - Start in: the copied path, as it is (the `anomaly/bin` folder)
-   - check **Force load libraries** and **Use application's icon for desktop shortcuts**
-
-   Apply, then close Mod Organizer.
-2. The Steam entry's Properties > Launch Options:
-   ```
-   "moshortcut://:Anomaly (DX12-AVX)"
-   ```
-   It now starts the game directly, also in Game Mode. Without the launch options it opens Mod Organizer again.
+The Steam entry's Properties > Launch Options:
+```
+"moshortcut://:Anomaly (DX11-AVX)"
+```
+It starts the game directly, also in Game Mode. Without the launch options it opens Mod Organizer.
 
 In the game: Options > Video, set the resolution to 1280x800 (a fresh GAMMA install picks 1920x1080, more pixels
 than the screen has); Options > Video > Advanced, turn on the Steam Deck preset. Then MCM > Screen Space Shaders >
@@ -88,14 +80,13 @@ unzip -o neXt-Ray-0.3.0.zip -d anomaly
 ```
 
 An update can put GAMMA's engine and its `gamedata` folder back. The commands move the new `gamedata` into the backup
-(replacing the older copy there) and extract neXt-Ray again. Check that `Anomaly (DX12-AVX)` is still in Mod
-Organizer's list (step 5).
+(replacing the older copy there) and extract neXt-Ray again.
 
 ## Uninstall
 
 ```sh
 cd ~/Games/gamma
-rm -f anomaly/bin/AnomalyDX12AVX.exe anomaly/db/mods/00_modded_exes_gamedata.db0
+rm -f anomaly/db/mods/00_modded_exes_gamedata.db0
 mv backup-before-nextray/bin/AnomalyDX11AVX.exe anomaly/bin/
 mv backup-before-nextray/gamedata anomaly/
 ```
