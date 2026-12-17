@@ -7,14 +7,14 @@
 // DLSS options, constants and inputs. Differences, all from D3D12: Streamline runs in its manual hooking mode on the
 // renderer's own D3D12 device (it doesn't create it through Streamline's interposer); the resources and the command
 // list are the native D3D12 ones, recorded in order with the frame (ExecuteNative), with their states given; the
-// renderer sets its own command list state again afterwards (Streamline's state tracking off). Reflex isn't loaded yet:
-// on DX12 it held frames back (NVIDIA PC, 4K DLSS: 78 fps instead of 108; on DX11 it costs nothing). Keep it in step
-// with NGXWrapper.cpp.
+// renderer sets its own command list state again afterwards (Streamline's state tracking off). Reflex as on DX11: its
+// sleep at the frame start and the latency markers; the present markers are set where the recording side presents
+// (dxRenderDeviceRender.cpp), as Streamline's swap chain hooks would. Keep it in step with NGXWrapper.cpp.
 
 SLWrapper g_SLWrapper;
 
 #define SL_APP_ID 231313132
-#define SL_Features {  sl::kFeaturePCL, sl::kFeatureDLSS }
+#define SL_Features {  sl::kFeatureReflex, sl::kFeaturePCL, sl::kFeatureDLSS }
 #define SL_RenderAPI sl::RenderAPI::eD3D12;
 #define SL_Console false;
 
@@ -49,7 +49,55 @@ void SLWrapper::SL_Init()
 
 void SLWrapper::SL_Reflex_Init()
 {
-    m_bReflexInit = false; // see above
+    DXGI_ADAPTER_DESC desc{};
+    if (SUCCEEDED(HW.m_pAdapter->GetDesc(&desc)))
+    {
+        sl::AdapterInfo adapterInfo{};
+        adapterInfo.deviceLUID = (uint8_t*)&desc.AdapterLuid;
+        adapterInfo.deviceLUIDSizeInBytes = sizeof(LUID);
+        if (SL_FAILED(res, slIsFeatureSupported(sl::kFeatureReflex, adapterInfo)))
+        {
+            Msg("! NV Streamline : Reflex is not supported [ %s ]", sl::getResultAsStr(res));
+        }
+        else
+        {
+            sl::ReflexState state{};
+            if (SL_FAILED(res, slReflexGetState(state)))
+            {
+                Msg("! NV Streamline : Reflex can't get the current state [ %s ]", sl::getResultAsStr(res));
+            }
+
+            if (state.lowLatencyAvailable)
+            {
+                m_bReflexInit = true;
+                Msg("- NV Streamline : Reflex low Latency available.");
+
+                sl::ReflexOptions reflexOptions = {};
+
+                switch (ps_ssfx_reflex)
+                {
+                case 0:
+                    reflexOptions.mode = sl::eOff;
+                    break;
+                case 1:
+                    reflexOptions.mode = sl::eLowLatency;
+                    break;
+                case 2:
+                    reflexOptions.mode = sl::eLowLatencyWithBoost;
+                    break;
+                }
+
+                reflexOptions.frameLimitUs = 0; // This is in microseconds. (1000.0f / 60.0f) - 0 disable
+                reflexOptions.useMarkersToOptimize = true;
+                if (SL_FAILED(res, slReflexSetOptions(reflexOptions)))
+                {
+                    Msg("- NV Streamline : Failed to set Reflex option [ %s ]", sl::getResultAsStr(res));
+                }
+            }
+            else
+                m_bReflexInit = false;
+        }
+    }
 }
 
 

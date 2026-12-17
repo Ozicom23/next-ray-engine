@@ -3226,11 +3226,11 @@ void Context::SetMarker(LPCWSTR name)
 	m_front->Emit([e](Impl& c) { c.list->SetMarker(0, e.c_str(), UINT((e.size() + 1) * sizeof(wchar_t))); });
 }
 
-HRESULT Context::Present(IDXGISwapChain1* swap_chain, UINT interval, UINT flags)
+HRESULT Context::Present(IDXGISwapChain1* swap_chain, UINT interval, UINT flags, std::function<void(bool)> marker)
 {
 	Front& f = *m_front;
 	const u64 frame = f.frame;
-	f.Emit([swap_chain, interval, flags, frame](Impl& c) {
+	f.Emit([swap_chain, interval, flags, frame, marker](Impl& c) {
 		D3D12_CPU_DESCRIPTOR_HANDLE rtv = {};
 		if (Texture2D* bb = c.device->SwapChainBuffer(&rtv))
 		{
@@ -3238,7 +3238,11 @@ HRESULT Context::Present(IDXGISwapChain1* swap_chain, UINT interval, UINT flags)
 		}
 		const u64 fence = c.Submit(false);
 		const u64 present_from = Ticks();
+		if (marker)
+			marker(true);
 		const HRESULT hr = swap_chain ? swap_chain->Present(interval, flags) : S_OK;
+		if (marker)
+			marker(false);
 		if (c.stats_on)
 			c.stats.present_ticks += Ticks() - present_from;
 		if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)

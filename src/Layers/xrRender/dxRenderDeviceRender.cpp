@@ -624,9 +624,13 @@ void dxRenderDeviceRender::End()
 #ifdef USE_DX12
 		// The frame's commands go to the queue, then the swap chain presents
 		framegen::skip_frame();
-		Device.SetStreamlineMarker(sl::PCLMarker::ePresentStart); // Reflex (Screen Space Shaders 24's Streamline)
-		HW.pContext->Present(HW.m_pSwapChain, present_interval, present_flags);
-		Device.SetStreamlineMarker(sl::PCLMarker::ePresentEnd);
+		// Reflex's present markers (Screen Space Shaders 24's Streamline) where the swap chain presents: on the
+		// recording side, a frame after the main thread when threaded
+		const sl::FrameToken* pcl_frame = Device.PCL_currentFrame;
+		HW.pContext->Present(HW.m_pSwapChain, present_interval, present_flags, [pcl_frame](bool start) {
+			if (pcl_frame)
+				slPCLSetMarker(start ? sl::PCLMarker::ePresentStart : sl::PCLMarker::ePresentEnd, *pcl_frame);
+		});
 		framegen::after_present();
 		if (record)
 			record->presented = true;

@@ -561,7 +561,9 @@ public:
 	BOOL GetStatus() { return TRUE; }
 
 	// Frame: the frame's commands are submitted and the next frame starts (with Present when a swap chain is given)
-	HRESULT Present(IDXGISwapChain1* swap_chain, UINT interval, UINT flags);
+	// marker (optional) runs on the recording side right before (true) and after (false) the swap chain's Present:
+	// Reflex's present markers (Screen Space Shaders 24's Streamline) where the frame really goes to the screen
+	HRESULT Present(IDXGISwapChain1* swap_chain, UINT interval, UINT flags, std::function<void(bool)> marker = nullptr);
 	void EndFrame();
 	// r__dx12_trace: every draw, dispatch, clear and copy of the next frames in the log (shaders, targets, views)
 	void TraceFrames(UINT frames);
