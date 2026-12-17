@@ -1600,10 +1600,9 @@ public:
 #endif
 
 #ifdef USE_DX12
-// DX12: Screen Space Shaders 24's upscaler settings (its MCM menu, ssfx_upscalers.script) drive our upscaler, which
-// fills SSS 24's upscaling step there (SSS's own FSR 3 and Streamline DLSS code is DX11 only). Same names and values
-// as on DX11; a change restarts the device like our own menu does. XeSS (not in SSS's menu) stays reachable through
-// r4_upscaler: SSS's "off" leaves it on.
+// DX12: Screen Space Shaders 24's upscaler settings (its MCM menu, ssfx_upscalers.script) run its own FSR 3 and DLSS
+// code as on DX11 (FSR3Wrapper_dx12.cpp, NGXWrapper_dx12.cpp). Same names and values as on DX11; a change restarts the
+// device. Our upscaler (r4_upscaler: XeSS, frame generation) is off while one of them is on; SSS's "off" leaves it.
 static void ssfx_dx12_apply(u32& target, u32 value, bool restart)
 {
 	if (target == value)
@@ -1620,10 +1619,25 @@ public:
 	virtual void Execute(LPCSTR args)
 	{
 		CCC_Token::Execute(args);
-		const u32 ours = *value == 1 ? 2 /* fsr */ : *value == 2 ? 1 /* dlss */ : 0;
-		if (ours == 0 && ps_r4_upscaler == 3 /* xess */)
+		if (*value == Device.Upscalers::FSR || *value == Device.Upscalers::DLSS)
+		{
+			const bool fsr = *value == Device.Upscalers::FSR;
+			if (HW.pDevice && !(fsr ? g_FSR3Wrapper.IsAvailable() : g_SLWrapper.SL_DLSS_Available()))
+			{
+				Msg(fsr ? "! AMD FSR isn't available in your system." : "! NVIDIA DLSS isn't available in your system.");
+				return;
+			}
+			const bool restart = ps_ssfx_upscaler != int(*value) || ps_r4_upscaler != 0;
+			ps_ssfx_upscaler = int(*value);
+			ps_r4_upscaler = 0;
+			if (restart && HW.pDevice)
+				Console->Execute("vid_restart");
 			return;
-		ssfx_dx12_apply(ps_r4_upscaler, ours, true);
+		}
+		const bool was_sss = ps_ssfx_upscaler > 0;
+		ps_ssfx_upscaler = Device.Upscalers::NONE;
+		if (was_sss && HW.pDevice)
+			Console->Execute("vid_restart");
 	}
 };
 
@@ -1633,10 +1647,13 @@ public:
 	CCC_SsfxUpscalerResDX12(LPCSTR N, u32* V, xr_token* T) : CCC_Token(N, V, T) {}
 	virtual void Execute(LPCSTR args)
 	{
+		const u32 old = *value;
 		CCC_Token::Execute(args);
-		// SSS: 0 native, 2 quality, 3 balanced, 4 performance, 5 ultra performance; ours: 4 native .. 0 ultra performance
-		const u32 ours = *value == 0 ? 4 : *value == 2 ? 3 : *value == 3 ? 2 : *value == 4 ? 1 : 0;
-		ssfx_dx12_apply(ps_r4_upscaler_quality, ours, ps_r4_upscaler != 0);
+		// SSS: 0 native, 2 quality, 3 balanced, 4 performance, 5 ultra performance (its FSR reads it itself);
+		// ours: 4 native .. 0 ultra performance
+		ps_r4_upscaler_quality = *value == 0 ? 4 : *value == 2 ? 3 : *value == 3 ? 2 : *value == 4 ? 1 : 0;
+		if (*value != old && HW.pDevice && (ps_r4_upscaler != 0 || ps_ssfx_upscaler > 0))
+			Console->Execute("vid_restart");
 	}
 };
 
@@ -1647,6 +1664,7 @@ public:
 	virtual void Execute(LPCSTR args)
 	{
 		CCC_Token::Execute(args);
+		g_SLWrapper.Update_DLSSOptions(); // SSS 24's DLSS, as on DX11
 		const u32 ours = (*value >= 10 && *value <= 13) ? *value : 0; // preset F isn't one of ours: the default
 		ssfx_dx12_apply(ps_r4_dlss_preset, ours, ps_r4_upscaler == 1);
 	}

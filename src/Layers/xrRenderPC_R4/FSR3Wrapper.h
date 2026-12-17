@@ -1,17 +1,28 @@
 #pragma once
 
 #if defined(USE_DX12) || defined(XR_RENDERER_DX12)
-// The D3D12 renderer has no Screen Space Shaders 24 FSR 3 (its backend is D3D11's): always unavailable
+// DX12: Screen Space Shaders 24's FSR 3 wrapper with the same calls and settings as its D3D11 one (FSR3Wrapper.cpp),
+// run on the FidelityFX FSR 3.1 core of the DX12 renderer (r4_fsr3.cpp): FSR3Wrapper_dx12.cpp
+class CFSR3;
+
 class FSR3Wrapper
 {
 public:
-    void InitFSR3() {}
-    void DispatchUpscale() {}
-    void Destroy() {}
+    void InitFSR3();
+    void DispatchUpscale();
+    void Destroy();
+
+    ~FSR3Wrapper();
+
     int FSR3publicid = 0;
-    bool IsAvailable() { return false; }
+    bool IsAvailable() { return m_bFsrInit; }
+
+private:
+    CFSR3* m_fsr = nullptr;
+    bool m_bFsrInit = false;
 };
-inline FSR3Wrapper g_FSR3Wrapper;
+
+extern FSR3Wrapper g_FSR3Wrapper;
 #else
 
 #include <FidelityFX\host\ffx_fsr3.h>

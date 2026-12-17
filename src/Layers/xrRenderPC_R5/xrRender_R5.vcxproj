@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="ProfiledDX11|x64">
@@ -814,6 +814,8 @@
     <ClCompile Include="..\xrRenderPC_R4\r4_sun_receivers.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_frame_pacing.cpp" />
     <ClCompile Include="..\xrRenderPC_R4\r4_upscaler.cpp" />
+    <ClCompile Include="..\xrRenderPC_R4\FSR3Wrapper_dx12.cpp" />
+    <ClCompile Include="..\xrRenderPC_R4\NGXWrapper_dx12.cpp" />
     <ClCompile Include="..\..\3rd party\FidelityFX-FSR3\src\components\fsr3upscaler\ffx_fsr3upscaler.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <AdditionalIncludeDirectories>$(SolutionDir)3rd party\streamline-sdk-v2.11.1\include\;$(SolutionDir)3rd party\FidelityFX-FSR3\include;$(SolutionDir)3rd party\FidelityFX-FSR3\src\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

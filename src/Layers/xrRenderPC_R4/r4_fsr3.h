@@ -23,7 +23,15 @@ public:
 
 	bool Evaluate(const UpscalerEvalParams& p) override;
 
+	// Screen Space Shaders 24's FSR 3 wrapper on DX12 (FSR3Wrapper_dx12.cpp): FidelityFX context flags (its auto
+	// exposure) and AMD's own stability constants instead of r4_fsr_tuning
+	static const u32 kAutoExposure = 1 << 5; // FFX_FSR3UPSCALER_ENABLE_AUTO_EXPOSURE (checked in r4_fsr3.cpp)
+	void SetContextFlags(u32 flags) { m_ctx_flags = flags; }
+	void SetSdkDefaults(bool on) { m_sdk_defaults = on; }
+
 private:
+	u32 m_ctx_flags = 0;
+	bool m_sdk_defaults = false;
 	bool m_initialized = false;
 	bool m_available = false;
 	void* m_context = nullptr; // FfxFsr3UpscalerContext*

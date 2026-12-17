@@ -22,6 +22,7 @@ void CFSR3::GetRenderSize(u32 out_w, u32 out_h, u32 quality, u32& render_w, u32&
 
 #include <FidelityFX/host/ffx_fsr3upscaler.h>
 #include "FidelityFX-FSR3/generated/fsr3_dx11_shaders.h"
+static_assert(CFSR3::kAutoExposure == FFX_FSR3UPSCALER_ENABLE_AUTO_EXPOSURE, "FidelityFX flag");
 
 // Matches FSR3UPSCALER_SHADER_PERMUTATION_* in ffx_fsr3upscaler_private.h
 static const uint32_t FSR3_PERMUTATION_LOW_RES_MOTION_VECTORS = 1 << 2;
@@ -834,7 +835,7 @@ bool CFSR3::CreateFeature(u32 render_w, u32 render_h, u32 out_w, u32 out_h, u32 
 
 	FfxFsr3UpscalerContextDescription cd = {};
 	// LDR color, render-resolution motion vectors without jitter, regular depth: matches compile_shaders.ps1
-	cd.flags = 0;
+	cd.flags = m_ctx_flags;
 	cd.maxRenderSize.width = render_w;
 	cd.maxRenderSize.height = render_h;
 	cd.maxUpscaleSize.width = out_w;
@@ -979,13 +980,17 @@ bool CFSR3::Evaluate(const UpscalerEvalParams& p)
 	d.viewSpaceToMetersFactor = 1.f; // X-Ray units are meters
 	d.flags = ps_r4_fsr_debug_view ? FFX_FSR3UPSCALER_DISPATCH_DRAW_DEBUG_VIEW : 0;
 
-	// Stability tuning (r4_fsr_tuning), applied every frame so console changes take effect immediately
+	// Stability tuning (r4_fsr_tuning), applied every frame so console changes take effect immediately; AMD's
+	// defaults for Screen Space Shaders 24's wrapper
 	FfxFsr3UpscalerContext* ctx = (FfxFsr3UpscalerContext*)m_context;
-	float tuning[4] = { ps_r4_fsr_tuning.x, ps_r4_fsr_tuning.y, ps_r4_fsr_tuning.z, ps_r4_fsr_tuning.w };
-	ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FVELOCITYFACTOR, &tuning[0]);
-	ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FSHADINGCHANGESCALE, &tuning[1]);
-	ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FACCUMULATIONADDEDPERFRAME, &tuning[2]);
-	ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FMINDISOCCLUSIONACCUMULATION, &tuning[3]);
+	if (!m_sdk_defaults)
+	{
+		float tuning[4] = { ps_r4_fsr_tuning.x, ps_r4_fsr_tuning.y, ps_r4_fsr_tuning.z, ps_r4_fsr_tuning.w };
+		ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FVELOCITYFACTOR, &tuning[0]);
+		ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FSHADINGCHANGESCALE, &tuning[1]);
+		ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FACCUMULATIONADDEDPERFRAME, &tuning[2]);
+		ffxFsr3UpscalerSetConstant(ctx, FFX_FSR3UPSCALER_CONFIGURE_UPSCALE_KEY_FMINDISOCCLUSIONACCUMULATION, &tuning[3]);
+	}
 
 	const FfxErrorCode res = ffxFsr3UpscalerContextDispatch(ctx, &d);
 	if (res != FFX_OK)

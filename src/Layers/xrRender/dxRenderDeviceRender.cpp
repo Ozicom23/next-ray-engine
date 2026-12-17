@@ -624,7 +624,9 @@ void dxRenderDeviceRender::End()
 #ifdef USE_DX12
 		// The frame's commands go to the queue, then the swap chain presents
 		framegen::skip_frame();
+		Device.SetStreamlineMarker(sl::PCLMarker::ePresentStart); // Reflex (Screen Space Shaders 24's Streamline)
 		HW.pContext->Present(HW.m_pSwapChain, present_interval, present_flags);
+		Device.SetStreamlineMarker(sl::PCLMarker::ePresentEnd);
 		framegen::after_present();
 		if (record)
 			record->presented = true;

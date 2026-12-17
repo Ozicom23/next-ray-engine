@@ -1,22 +1,7 @@
 #pragma once
 
-#if defined(USE_DX12) || defined(XR_RENDERER_DX12)
-// The D3D12 renderer has no Screen Space Shaders 24 Streamline (DLSS, Reflex): always unavailable
-class SLWrapper
-{
-public:
-    void SL_Init() {}
-    void SL_Reflex_Init() {}
-    void SL_DLSS_Init() {}
-    void SL_DLSS_Evaluate() {}
-    void SL_Shutdown() {}
-    bool SL_Available() { return false; }
-    bool SL_DLSS_Available() { return false; }
-    bool SL_Reflex_Available() { return false; }
-    sl::Result Update_DLSSOptions() { return sl::Result::eErrorNotInitialized; }
-};
-inline SLWrapper g_SLWrapper;
-#else
+// DX12: the same class, NGXWrapper_dx12.cpp (D3D12 through Streamline's manual hooking)
+
 
 class SLWrapper
 {
@@ -86,4 +71,4 @@ class SLWrapper
 };
 
 extern SLWrapper g_SLWrapper;
-#endif
+
