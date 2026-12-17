@@ -92,8 +92,9 @@ FPS, frame times, CPU and GPU time and video memory (`perf_overlay compact`, `gr
 `perf_overlay_mods` adds the Lua time of each mod per frame and how long each took to load.
 
 ### Upscaling
-neXt-Ray's own upscaler was dropped: Screen Space Shaders 24 has FSR 3 and DLSS built in (MCM > Screen Space Shaders
-> Upscalers). For DLSS on Linux (Proton), add `PROTON_ENABLE_NVAPI=1 %command%` to the game's Steam launch options.
+neXt-Ray's own upscaler was dropped: Screen Space Shaders 24 has FSR 3 and DLSS built in
+(MCM > Screen Space Shaders > Upscalers). For DLSS on Linux (Proton), add `PROTON_ENABLE_NVAPI=1 %command%` to the
+game's Steam launch options.
 
 ### Gamepad (in progress)
 Every button can be rebound in Options > Modded Exes > Controls > Gamepad.
